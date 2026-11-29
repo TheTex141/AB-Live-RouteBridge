@@ -48,8 +48,9 @@ npm run dist:win   # installer + portable .exe on Windows
 | macOS | `…-mac-arm64.dmg` / `…-mac-x64.dmg` | Apple Silicon (M1–M4) / Intel Macs |
 | Windows | `…-win-x64.exe` (installer) or `…-win-portable.exe` | Windows 10/11, 64-bit |
 
-The builds aren't code-signed, so each system warns you the first time:
-- **Mac:** right-click the app and choose **Open**. Or go to System Settings → Privacy & Security and click **Open Anyway**.
-- **Windows:** on the SmartScreen prompt, click **More info → Run anyway**.
+Until the builds are signed (see [SIGNING.md](SIGNING.md)), you'll get a warning the first time:
+- **Chrome "dangerous file":** open Downloads, click the file and choose **Keep**.
+- **Mac "could not verify… free of malware":** open the app once and click **Done**, then go to System Settings → Privacy & Security → **Open Anyway**. Or run `xattr -cr "/Applications/AB LIVE RouteBridge.app"` in Terminal.
+- **Windows SmartScreen:** click **More info → Run anyway**.
 
 ATEM control uses [`atem-connection`](https://github.com/nrkno/sofie-atem-connection). Videohub control uses Blackmagic's TCP protocol on port 9990.

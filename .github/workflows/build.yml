@@ -18,19 +18,40 @@ jobs:
       matrix:
         os: [macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    env:
+      # Signing turns on automatically once these repo secrets exist (see SIGNING.md)
+      MAC_CERT_P12: ${{ secrets.MAC_CERT_P12 }}
+      WIN_CERT_PFX: ${{ secrets.WIN_CERT_PFX }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm install
       - run: npm test
-      - name: Build macOS (arm64 + x64)
-        if: runner.os == 'macOS'
+
+      - name: Build macOS (unsigned)
+        if: runner.os == 'macOS' && env.MAC_CERT_P12 == ''
         run: npm run dist:mac
         env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
-      - name: Build Windows
-        if: runner.os == 'Windows'
+      - name: Build macOS (signed + notarised)
+        if: runner.os == 'macOS' && env.MAC_CERT_P12 != ''
+        run: npm run dist:mac
+        env:
+          CSC_LINK: ${{ secrets.MAC_CERT_P12 }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+
+      - name: Build Windows (unsigned)
+        if: runner.os == 'Windows' && env.WIN_CERT_PFX == ''
         run: npm run dist:win
+      - name: Build Windows (signed)
+        if: runner.os == 'Windows' && env.WIN_CERT_PFX != ''
+        run: npm run dist:win
+        env:
+          CSC_LINK: ${{ secrets.WIN_CERT_PFX }}
+          CSC_KEY_PASSWORD: ${{ secrets.WIN_CERT_PASSWORD }}
       - uses: actions/upload-artifact@v4
         with:
           name: RouteBridge-${{ runner.os }}
@@ -72,4 +93,7 @@ jobs:
             | Windows — installer | `…-win-x64.exe` |
             | Windows — portable (no install) | `…-win-portable.exe` |
 
-            Not code-signed yet. **Mac:** right-click the app → Open. **Windows:** SmartScreen → More info → Run anyway.
+            **If this build isn't signed yet:**
+            - **Chrome** – Downloads → click the file → **Keep**.
+            - **Mac** – open it once, click Done, then System Settings → Privacy & Security → **Open Anyway**. Or run `xattr -cr "/Applications/AB LIVE RouteBridge.app"` in Terminal.
+            - **Windows** – SmartScreen → **More info → Run anyway**.
