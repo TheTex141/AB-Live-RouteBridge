@@ -1,8 +1,10 @@
 name: Build RouteBridge
-# Builds macOS .dmg files (Apple Silicon + Intel) and Windows installer + portable .exe.
-# Run manually from the Actions tab, or push a tag like v1.1.0 to also publish a GitHub Release.
+# Builds macOS .dmg files (Apple Silicon + Intel) and the Windows installer + portable .exe.
+# Every push to main builds. If package.json has a version with no release yet,
+# the installers are published as a GitHub Release tagged v<version>.
 on:
   push:
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
 
@@ -38,13 +40,36 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      - name: Work out version
+        id: v
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          V="v$(node -p "require('./package.json').version")"
+          echo "tag=$V" >> "$GITHUB_OUTPUT"
+          if gh release view "$V" >/dev/null 2>&1; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
+          echo "Version $V"
       - uses: actions/download-artifact@v4
+        if: steps.v.outputs.exists == 'false'
         with: { path: out, merge-multiple: true }
       - uses: softprops/action-gh-release@v2
+        if: steps.v.outputs.exists == 'false'
         with:
+          tag_name: ${{ steps.v.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: AB LIVE RouteBridge ${{ steps.v.outputs.tag }}
           files: out/*
           generate_release_notes: true
+          body: |
+            ## Download
+            | Platform | File |
+            |---|---|
+            | Mac — Apple Silicon (M1–M4) | `…-mac-arm64.dmg` |
+            | Mac — Intel | `…-mac-x64.dmg` |
+            | Windows — installer | `…-win-x64.exe` |
+            | Windows — portable (no install) | `…-win-portable.exe` |
+
+            Not code-signed yet. **Mac:** right-click the app → Open. **Windows:** SmartScreen → More info → Run anyway.

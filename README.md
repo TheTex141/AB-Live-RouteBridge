@@ -41,7 +41,7 @@ npm test           # parser + mock Videohub (pass a master-doc export path to te
 npm run dist:mac   # .dmg (Apple Silicon + Intel) on a Mac
 npm run dist:win   # installer + portable .exe on Windows
 ```
-Or let GitHub build them: **Actions → Build RouteBridge → Run workflow** gives you both installers as downloads. Pushing a version tag (e.g. `v1.1.0`) also publishes them on the **Releases** page.
+**Downloads:** the latest installers are on the [Releases page](https://github.com/TheTex141/AB-Live-RouteBridge/releases/latest). Every push to `main` builds both platforms, and when the version in `package.json` goes up, a new release is published automatically.
 
 | Platform | File | Runs on |
 |---|---|---|
