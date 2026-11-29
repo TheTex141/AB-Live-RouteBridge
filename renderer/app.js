@@ -1,7 +1,7 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const DEFAULT_FORMAT = { videohubIn: '{NN} | {label}', videohubOut: '{NN} | {label}', atem: '{label}' };
+const DEFAULT_FORMAT = { videohubIn: '{NN} | {label}', videohubOut: '{NN} | {label}', atem: '{label}', emptyNumbers: true };
 
 const S = {
   settings: {},
@@ -47,7 +47,7 @@ async function setOv(tag, fn) {
   fn(o); all[ovKey(tag)] = o;
   await saveSettings({ overrides: all });
 }
-function fmt() { return { videohubIn: $('fVhIn').value, videohubOut: $('fVhOut').value, atem: $('fAtem').value }; }
+function fmt() { return { videohubIn: $('fVhIn').value, videohubOut: $('fVhOut').value, atem: $('fAtem').value, emptyNumbers: $('fEmpty').checked }; }
 function stPill(status) {
   if (!status) return '';
   const cls = /done|ok|live/i.test(status) ? 'ok' : /connect/i.test(status) ? 'con' : '';
@@ -406,7 +406,7 @@ $('view').addEventListener('click', async e => {
   }
 });
 
-['fVhIn', 'fVhOut', 'fAtem'].forEach(id => $(id).addEventListener('change', async () => { await saveSettings({ format: fmt() }); await rebuildPlans(); }));
+['fVhIn', 'fVhOut', 'fAtem', 'fEmpty'].forEach(id => $(id).addEventListener('change', async () => { await saveSettings({ format: fmt() }); await rebuildPlans(); }));
 ['oSkipNC'].forEach(id => $(id).addEventListener('change', rebuildPlans));
 ['oForce', 'oVhIn', 'oVhOut', 'oVhRoute', 'oAtemNames', 'oAtemAuxN', 'oAtemAux'].forEach(id => $(id).addEventListener('change', renderAll));
 $('sendAll').onclick = () => send(controllable().map(b => b.tag));
@@ -420,7 +420,7 @@ document.addEventListener('keydown', e => {
   S.settings = await window.rb.getSettings();
   try { $('appVer').textContent = 'v' + await window.rb.version(); } catch {}
   const st = S.settings, f = { ...DEFAULT_FORMAT, ...(st.format || {}) };
-  $('fVhIn').value = f.videohubIn; $('fVhOut').value = f.videohubOut; $('fAtem').value = f.atem;
+  $('fVhIn').value = f.videohubIn; $('fVhOut').value = f.videohubOut; $('fAtem').value = f.atem; $('fEmpty').checked = f.emptyNumbers !== false;
   if (st.lastGsheet) $('gsUrl').value = st.lastGsheet;
   if (st.auto) { $('autoOn').checked = !!st.auto.on; $('autoSec').value = String(st.auto.sec || 30); }
   log('RouteBridge ready.');

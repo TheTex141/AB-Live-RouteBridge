@@ -127,9 +127,10 @@ function formatLabel(pattern, n, label) {
     .replace(/\{NNN\}/g, String(n).padStart(3, '0'))
     .replace(/\{NN\}/g, String(n).padStart(2, '0'))
     .replace(/\{N\}/g, String(n))
-    .replace(/\{label\}/gi, label);
+    .replace(/\{label\}/gi, label)
+    .replace(/\s+$/, '');
 }
-const DEFAULT_FORMAT = { videohubIn: '{NN} | {label}', videohubOut: '{NN} | {label}', atem: '{label}' };
+const DEFAULT_FORMAT = { videohubIn: '{NN} | {label}', videohubOut: '{NN} | {label}', atem: '{label}', emptyNumbers: true };
 
 /* ---------------- Videohub ---------------- */
 function videohubPlan(block, opts = {}) {
@@ -143,9 +144,12 @@ function videohubPlan(block, opts = {}) {
     const idx = n - 1;
     const nc = isNC(i.status);
     const usable = !isEmpty(i.label) && !/blocked/i.test(i.srcDev);
-    plan.inRows.push({ idx, status: i.status, label: usable ? i.label : '', sent: usable ? formatLabel(fmt.videohubIn, n, i.label) : '', from: [i.srcDev, i.srcPort].filter(Boolean).join(' · '), nc });
-    if (!usable || (opts.skipNC && nc)) continue;
-    plan.inputs[idx] = formatLabel(fmt.videohubIn, n, i.label);
+    // Empty rows still get their number ("05 |") unless turned off
+    const sent = usable ? formatLabel(fmt.videohubIn, n, i.label) : (fmt.emptyNumbers ? formatLabel(fmt.videohubIn, n, '') : '');
+    plan.inRows.push({ idx, status: i.status, label: usable ? i.label : '', sent, from: [i.srcDev, i.srcPort].filter(Boolean).join(' · '), nc });
+    if (opts.skipNC && nc) continue;
+    if (sent) plan.inputs[idx] = sent;
+    if (!usable) continue;
     const k = nameKey(i.label);
     (byName[k] = byName[k] || []).push({ idx, nc });
   }
@@ -155,10 +159,11 @@ function videohubPlan(block, opts = {}) {
     const idx = n - 1;
     const nc = isNC(o.status);
     const label = !isEmpty(o.label) ? o.label : (!isEmpty(o.route) ? o.route : '');
-    const row = { idx, status: o.status, label, sent: label ? formatLabel(fmt.videohubOut, n, label) : '', route: isEmpty(o.route) ? '' : o.route, to: [o.dstDev, o.dstPort].filter(x => x && !isEmpty(x)).join(' · '), nc, src: null, how: null, note: '' };
+    const sent = label ? formatLabel(fmt.videohubOut, n, label) : (fmt.emptyNumbers ? formatLabel(fmt.videohubOut, n, '') : '');
+    const row = { idx, status: o.status, label, sent, route: isEmpty(o.route) ? '' : o.route, to: [o.dstDev, o.dstPort].filter(x => x && !isEmpty(x)).join(' · '), nc, src: null, how: null, note: '' };
     plan.outRows.push(row);
     if (opts.skipNC && nc) continue;
-    if (label) plan.outputs[idx] = row.sent;
+    if (sent) plan.outputs[idx] = sent;
     const o2 = ov[idx];
     if (o2 === 'skip') { row.how = 'skip'; continue; }
     if (o2 !== undefined && o2 !== null && o2 !== '') { row.src = Number(o2); row.how = 'manual'; plan.routes[idx] = row.src; continue; }

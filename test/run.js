@@ -12,6 +12,7 @@ const { Videohub } = require('../src/videohub');
 assert.strictEqual(doc.formatLabel('{NN} | {label}', 1, 'ATEM MVW 1'), '01 | ATEM MVW 1');
 assert.strictEqual(doc.formatLabel('{NNN}-{label}', 7, 'X'), '007-X');
 assert.strictEqual(doc.formatLabel('{label}', 7, 'X'), 'X');
+assert.strictEqual(doc.formatLabel('{NN} | {label}', 5, ''), '05 |');
 assert.strictEqual(doc.autoShort('Replay 1 - Pink'), 'RE1P');
 assert.strictEqual(doc.autoShort('PTZ1'), 'PTZ1');
 
@@ -37,6 +38,9 @@ if (/MVP/i.test(file)) {
   assert.strictEqual(vh.routes[21], 18, 'out 22 "SKY CLEAN" ← in 19 "Sky Clean" (case-insensitive)');
   assert.strictEqual(vh.routes[23], undefined, 'out 24 "Wide" unresolved');
   assert.strictEqual(vh.outRows[23].suggest, 14, 'suggests Wide Cam');
+  assert.strictEqual(vh.inputs[4], '05 |', 'empty input 5 still numbered');
+  assert.strictEqual(vh.outputs[25], '26 |', 'empty output 26 still numbered');
+  assert.strictEqual(doc.buildPlan(vhBlock, 'videohub', { format: { emptyNumbers: false } }).inputs[4], undefined, 'option off');
   assert.strictEqual(at.inputs[1].long, 'Jib Camera');
   assert.strictEqual(at.inputs[6], undefined, 'blocked input skipped');
   assert.strictEqual(at.auxNames[1], 'Shader AUX');
