@@ -8,6 +8,7 @@ const path = require('path');
 exports.default = async function afterPack(context) {
   if (context.electronPlatformName !== 'darwin') return;
   if (process.env.CSC_LINK) return;                    // real signing happens later
+  if (/-temp$/.test(context.appOutDir)) return;        // per-arch halves of a universal build: sign the merged app only
   const appPath = path.join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`);
   const ent = path.join(__dirname, 'entitlements.mac.plist');
   console.log(`  • ad-hoc signing  ${appPath}`);
