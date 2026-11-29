@@ -147,8 +147,8 @@ function renderDevices() {
       <div class="sub">${esc(b.model || '')}
         <select data-act="type" title="Device type"><option value="videohub" ${typeOf(b) === 'videohub' ? 'selected' : ''}>Videohub</option><option value="atem" ${typeOf(b) === 'atem' ? 'selected' : ''}>ATEM</option><option value="ignore">Ignore</option></select></div>
       <div class="row"><input data-act="ip" value="${esc(ip)}" placeholder="IP address" spellcheck="false">
-        <button class="btn sm ${L.connected ? 'ghost' : ''}" data-act="conn">${L.connected ? 'Disconnect' : 'Connect'}</button></div>
-      <div class="row"><button class="btn sm" data-act="send" ${L.connected ? '' : 'disabled'} style="flex:1">Send to ${esc(b.name.split('|').pop().trim())}</button></div>
+        <button class="btn sm ${L.connected ? '' : 'primary'}" data-act="conn">${L.connected ? 'Disconnect' : 'Connect'}</button></div>
+      <div class="row"><button class="btn sm primary" data-act="send" ${L.connected ? '' : 'disabled'} style="flex:1">Send to ${esc(b.name.split('|').pop().trim())}</button></div>
     </div>`;
   }).join('') : '<p class="hint">No Videohub or ATEM blocks detected in this tab. Set a block\'s type under "Other blocks".</p>';
   $('othersWrap').hidden = !others.length;
@@ -174,14 +174,17 @@ function renderView() {
   const b = controllable().find(x => x.tag === S.tab);
   const p = b && S.plans[b.tag];
   if (!b || !p) {
-    if (S.sheet) view.innerHTML = '<div class="empty"><h2>No device selected</h2><p>Pick a Videohub or ATEM block on the left.</p></div>';
+    if (S.sheet) view.innerHTML = '<div class="empty"><div class="eyebrow">Devices</div><h2>No device selected</h2><p>Pick a Videohub or ATEM block on the left.</p></div>';
     return;
   }
   const scroll = S.renderedTab === b.tag ? view.scrollTop : 0;
   S.renderedTab = b.tag;
   const L = S.live[b.tag] || {};
-  const head = `<div class="blockhead"><h2>${esc(b.tag)}</h2><span class="m">${esc(b.model)} · ${p.type === 'atem' ? 'ATEM' : 'Videohub'}${L.connected ? ' · connected' : ''}</span>
-    <div class="acts">${p.type === 'videohub' ? '<button class="btn ghost xs" data-act="exportTxt">Export labels .txt</button>' : ''}</div></div>` +
+  const area = b.name.includes('|') ? b.name.split('|')[0].trim() : '';
+  const dev = b.name.includes('|') ? b.name.split('|').slice(1).join('|').trim() : b.name;
+  const head = `<div class="blockhead"><div class="lower-third"><span class="bar"></span><span class="name">${esc(dev)}</span>
+      <span class="role"><span class="dot ${L.connected ? 'on' : ''}"></span>${esc([area, b.model, L.connected ? 'Connected' : 'Offline'].filter(Boolean).join(' · '))}</span></div>
+    <div class="acts">${p.type === 'videohub' ? '<button class="btn xs" data-act="exportTxt">Export labels .txt</button>' : ''}</div></div>` +
     (p.warnings.length ? `<ul class="warnlist">${p.warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : '');
   view.innerHTML = head + (p.type === 'videohub' ? vhView(b, p, L) : atemView(b, p, L));
   view.scrollTop = scroll;
@@ -228,12 +231,12 @@ function vhView(b, p, L) {
       <td>${r.route ? `<div class="cur">sheet: ${esc(r.route)}</div>` : ''}${sel}
         ${st && curR !== undefined ? `<div class="cur ${rtChg ? 'strike' : ''}">now: ${esc(inName(curR))}</div>` : ''}
         ${r.note ? `<div class="note">${esc(r.note)}</div>` : ''}
-        ${r.suggest !== undefined && r.how === 'unresolved' ? `<div class="sug" data-act="suggest" data-out="${r.idx}" data-in="${r.suggest}">Use ${esc(inName(r.suggest))}?</div>` : ''}</td>
-      <td class="st">${status}${locked ? ' <span class="pill lock">Locked</span>' : ''}</td></tr>`;
+        ${r.suggest !== undefined && r.how === 'unresolved' ? `<div class="sug" data-act="suggest" data-out="${r.idx}" data-in="${r.suggest}">Use ${esc(inName(r.suggest))}?</div>` : ''}
+        <div class="pills">${status}${locked ? ' <span class="pill lock">Locked</span>' : ''}</div></td></tr>`;
   }).join('');
   return `<div class="split">
     <div><div class="section-h">Inputs · ${p.inRows.length}</div><table><thead><tr><th>In</th><th>Sheet</th><th>Label sent</th><th></th></tr></thead><tbody>${ins}</tbody></table></div>
-    <div><div class="section-h">Outputs · ${p.outRows.length}</div><table><thead><tr><th>Out</th><th>Sheet</th><th>Label sent</th><th></th><th>Source</th><th></th></tr></thead><tbody>${outs}</tbody></table></div>
+    <div><div class="section-h">Outputs · ${p.outRows.length}</div><table><thead><tr><th>Out</th><th>Sheet</th><th>Label sent</th><th></th><th>Source</th></tr></thead><tbody>${outs}</tbody></table></div>
   </div>`;
 }
 

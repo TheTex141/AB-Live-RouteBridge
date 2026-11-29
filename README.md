@@ -1,4 +1,4 @@
-# AB LIVE RouteBridge v1.1.0
+# AB LIVE RouteBridge
 
 This app reads your master document's **Video I/O** tab exactly as you've laid it out. It then pushes labels and routing to Blackmagic **Videohubs** and **ATEMs**, on macOS and Windows.
 

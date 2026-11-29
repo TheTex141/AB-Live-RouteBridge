@@ -10,17 +10,19 @@
 <body>
 <header class="top">
   <div class="brand">
-    <span class="ab">AB</span><span class="live">LIVE</span>
-    <span class="app">RouteBridge</span>
-    <span class="ver">v1.1.0</span>
+    <div class="wordmark">
+      <div class="wm-top"><span>AB</span><span class="wm-live">LIVE</span></div>
+      <div class="wm-tag">Live Broadcast Production</div>
+    </div>
+    <div class="appname"><b>RouteBridge</b><span>Videohub · ATEM · v1.2.0</span></div>
   </div>
   <div class="file">
     <div class="gsheet">
       <div class="lbl">Google Sheet link</div>
-      <div class="row"><input id="gsUrl" placeholder="Paste https://docs.google.com/spreadsheets/d/…" spellcheck="false"><button class="btn sm" id="gsLoad">Load</button></div>
+      <div class="row"><input id="gsUrl" placeholder="Paste https://docs.google.com/spreadsheets/d/…" spellcheck="false"><button class="btn sm primary" id="gsLoad">Load</button></div>
     </div>
-    <button class="btn ghost sm" id="btnOpen" title="Open an .xlsx / .csv export instead">Open file…</button>
-    <button class="btn" id="btnRefresh" disabled title="Pull the latest version of the sheet (Ctrl/Cmd+R)">↻ Update</button>
+    <button class="btn sm" id="btnOpen" title="Open an .xlsx / .csv export instead">Open file…</button>
+    <button class="btn primary" id="btnRefresh" disabled title="Pull the latest version of the sheet (Ctrl/Cmd+R)">↻ Update</button>
     <label class="chk auto"><input type="checkbox" id="autoOn"> Auto&nbsp;<select id="autoSec"><option value="15">15s</option><option value="30" selected>30s</option><option value="60">60s</option></select></label>
     <div class="fileinfo">
       <div class="lbl">Source · <span id="lastPull">—</span></div>
@@ -78,7 +80,8 @@
     <nav class="tabs" id="tabs"></nav>
     <div class="tablewrap" id="view">
       <div class="empty">
-        <h2>Paste your master document</h2>
+        <div class="eyebrow">Video I/O · Videohub · ATEM</div>
+        <h2>Paste your master doc</h2>
         <p>Paste the Google Sheet link above (shared as <b>Anyone with the link → Viewer</b>), or open an export.</p>
         <p>RouteBridge reads your <b>Video I/O</b> tab as it is: each <span class="mono">[ AREA | Device ]</span> block, inputs on the left, outputs on the right. IPs come from the Equipment tab.</p>
       </div>
@@ -87,7 +90,7 @@
 </main>
 
 <footer class="logbar">
-  <div class="loghead"><span>Log</span><button class="btn ghost xs" id="logClear">Clear</button></div>
+  <div class="loghead"><span>Log</span><button class="btn xs" id="logClear">Clear</button></div>
   <div class="log" id="log"></div>
 </footer>
 
@@ -95,7 +98,7 @@
   <div class="mbox">
     <h3 id="mTitle">Confirm</h3>
     <div id="mBody"></div>
-    <div class="mbtns"><button class="btn ghost" id="mNo">Cancel</button><button class="btn take" id="mYes">Send</button></div>
+    <div class="mbtns"><button class="btn" id="mNo">Cancel</button><button class="btn take" id="mYes">Send</button></div>
   </div>
 </div>
 
