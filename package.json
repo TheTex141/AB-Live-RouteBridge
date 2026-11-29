@@ -8,9 +8,9 @@
   "scripts": {
     "start": "electron .",
     "test": "node test/run.js",
-    "dist:mac": "electron-builder --mac --universal",
-    "dist:win": "electron-builder --win --x64",
-    "dist": "electron-builder --mac --win"
+    "dist:mac": "electron-builder --mac --arm64 --x64 --publish never",
+    "dist:win": "electron-builder --win --x64 --publish never",
+    "dist": "electron-builder --mac --win --publish never"
   },
   "dependencies": {
     "atem-connection": "^3.6.0"
@@ -38,14 +38,16 @@
       "target": [
         "dmg"
       ],
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "artifactName": "${productName}-${version}-mac-${arch}.${ext}"
     },
     "win": {
       "target": [
         "nsis",
         "portable"
       ],
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "artifactName": "${productName}-${version}-win-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -54,6 +56,9 @@
     "npmRebuild": false,
     "asarUnpack": [
       "node_modules/@julusian/**"
-    ]
+    ],
+    "portable": {
+      "artifactName": "${productName}-${version}-win-portable.${ext}"
+    }
   }
 }

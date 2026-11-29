@@ -1,5 +1,5 @@
 name: Build RouteBridge
-# Builds the macOS .dmg (Intel + Apple Silicon) and Windows installer + portable .exe.
+# Builds macOS .dmg files (Apple Silicon + Intel) and Windows installer + portable .exe.
 # Run manually from the Actions tab, or push a tag like v1.1.0 to also publish a GitHub Release.
 on:
   push:
@@ -22,7 +22,7 @@ jobs:
         with: { node-version: 22 }
       - run: npm install
       - run: npm test
-      - name: Build macOS (universal)
+      - name: Build macOS (arm64 + x64)
         if: runner.os == 'macOS'
         run: npm run dist:mac
         env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
