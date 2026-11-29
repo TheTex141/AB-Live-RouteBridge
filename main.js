@@ -6,6 +6,8 @@ const { readWorkbook, readXlsx } = require('./src/xlsx');
 const doc = require('./src/masterdoc');
 const { Videohub } = require('./src/videohub');
 const { AtemDriver } = require('./src/atem');
+const updater = require('./src/updater');
+const os = require('os');
 
 let win;
 const devices = new Map();   // id (block tag) → { type, driver }
@@ -81,6 +83,35 @@ ipcMain.handle('doc:vhText', (e, { plan, id }) => {
 });
 
 ipcMain.handle('app:version', () => app.getVersion());
+
+// ---------- updates ----------
+let lastCheck = null, updating = false;
+ipcMain.handle('upd:check', async () => {
+  lastCheck = await updater.checkLatest((u, o) => net.fetch(u, o), app.getVersion());
+  return lastCheck;
+});
+ipcMain.handle('upd:install', async () => {
+  if (updating) throw new Error('Update already in progress');
+  const info = lastCheck || await updater.checkLatest((u, o) => net.fetch(u, o), app.getVersion());
+  if (!info.newer) throw new Error('Already on the latest version');
+  if (!info.asset) { shell.openExternal(info.url); throw new Error('No download for this platform in the release — opened the release page instead'); }
+  updating = true;
+  try {
+    const dest = path.join(os.tmpdir(), info.asset.name.replace(/[^\w.\-]+/g, '_'));
+    await updater.download((u, o) => net.fetch(u, o), info.asset.url, dest, p => send('upd:progress', p));
+    const r = updater.install(dest, app, info.flavour);
+    if (r.mode === 'restart') {
+      for (const d of devices.values()) d.driver.disconnect();
+      setTimeout(() => app.quit(), 400);
+    } else {
+      shell.openPath(dest);
+    }
+    return r;
+  } finally { updating = false; }
+});
+ipcMain.handle('open:url', (e, url) => {
+  if (/^https:\/\/github\.com\//.test(String(url))) shell.openExternal(url);
+});
 ipcMain.handle('settings:get', () => loadSettings());
 ipcMain.handle('settings:set', (e, patch) => { const s = { ...loadSettings(), ...patch }; saveSettings(s); return s; });
 

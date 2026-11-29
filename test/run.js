@@ -16,6 +16,20 @@ assert.strictEqual(doc.formatLabel('{NN} | {label}', 5, ''), '05 |');
 assert.strictEqual(doc.autoShort('Replay 1 - Pink'), 'RE1P');
 assert.strictEqual(doc.autoShort('PTZ1'), 'PTZ1');
 
+// Updater
+const up = require('../src/updater');
+assert.ok(up.isNewer('1.3.1', 'v1.4.0'));
+assert.ok(up.isNewer('1.3.1', '1.3.2'));
+assert.ok(!up.isNewer('1.4.0', 'v1.4.0'));
+assert.ok(!up.isNewer('1.10.0', '1.9.9'), 'numeric, not string compare');
+assert.ok(up.isNewer('2.0.0-beta.1', '2.0.0'));
+const assets = ['AB.LIVE.RouteBridge-1.4.0-mac-universal.dmg', 'AB.LIVE.RouteBridge-1.4.0-win-x64.exe', 'AB.LIVE.RouteBridge-1.4.0-win-portable.exe'].map(name => ({ name }));
+assert.strictEqual(up.pickAsset(assets, 'mac').name, assets[0].name);
+assert.strictEqual(up.pickAsset(assets, 'win').name, assets[1].name);
+assert.strictEqual(up.pickAsset(assets, 'win-portable').name, assets[2].name);
+assert.strictEqual(up.flavour('win32', { PORTABLE_EXECUTABLE_FILE: 'C:\\x.exe' }), 'win-portable');
+assert.strictEqual(up.flavour('win32', {}), 'win');
+
 const file = process.argv[2] || '/mnt/user-data/uploads/4c76ff42-_MVP_BOX_2__BT_Master_Document';
 if (!fs.existsSync(file)) { console.log('No master document given — format tests passed.'); process.exit(0); }
 
@@ -64,7 +78,27 @@ const server = net.createServer(sock => {
     while ((i = buf.indexOf('\n\n')) >= 0) { received.push(buf.slice(0, i)); buf = buf.slice(i + 2); sock.write('ACK\n\n'); }
   });
 });
+async function updaterAsync() {
+  const body = Buffer.alloc(300000, 7);
+  const fakeFetch = async (url) => {
+    if (/api\.github\.com/.test(url)) return { ok: true, json: async () => ({ tag_name: 'v9.9.9', html_url: 'https://github.com/x', body: 'notes',
+      assets: assets.map(a => ({ ...a, browser_download_url: 'https://dl/' + a.name, size: body.length })) }) };
+    let sent = false;
+    return { ok: true, headers: { get: () => String(body.length) }, body: { getReader: () => ({ read: async () => sent ? { done: true } : (sent = true, { done: false, value: new Uint8Array(body) }) }) } };
+  };
+  const info = await up.checkLatest(fakeFetch, '1.3.1');
+  assert.ok(info.newer && info.latest === '9.9.9');
+  const dest = require('path').join(require('os').tmpdir(), 'rb-dl-test.bin');
+  let prog = null;
+  await up.download(fakeFetch, 'https://dl/x', dest, p => (prog = p));
+  assert.strictEqual(fs.statSync(dest).size, body.length);
+  assert.strictEqual(prog.got, body.length);
+  fs.unlinkSync(dest);
+  console.log('Updater: check + download OK');
+}
+
 server.listen(0, async () => {
+  await updaterAsync();
   const hub = new Videohub();
   const st = await hub.connect('127.0.0.1', server.address().port);
   assert.strictEqual(st.outputs, 40);

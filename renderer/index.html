@@ -74,6 +74,15 @@
       <label class="chk"><input type="checkbox" id="oForce"> Resend everything (not just changes)</label>
       <button class="btn take wide" id="sendAll" disabled>TAKE ALL CONNECTED</button>
     </section>
+
+    <section class="card">
+      <h3>Updates</h3>
+      <div class="updrow"><span class="lbl">Installed</span><span class="mono" id="updCur">—</span></div>
+      <div class="updrow"><span class="lbl">Latest</span><span class="mono" id="updLatest">—</span></div>
+      <p class="hint" id="updStatus">Not checked yet.</p>
+      <div class="row"><button class="btn sm" id="updCheck" style="flex:1">Check for updates</button><button class="btn sm primary" id="updGo" hidden style="flex:1">Update</button></div>
+      <label class="chk"><input type="checkbox" id="updAuto" checked> Check automatically on launch</label>
+    </section>
   </aside>
 
   <section class="content">
@@ -93,6 +102,15 @@
   <div class="loghead"><span>Log</span><button class="btn xs" id="logClear">Clear</button></div>
   <div class="log" id="log"></div>
 </footer>
+
+<div class="toast" id="updToast" hidden>
+  <div class="eyebrow">Update available</div>
+  <div class="tt">RouteBridge <span id="tVer"></span></div>
+  <p class="hint" id="tNotes"></p>
+  <div class="bar" id="tBarWrap" hidden><i id="tBar"></i></div>
+  <p class="hint mono" id="tProg" hidden></p>
+  <div class="tbtns"><button class="btn sm primary" id="tGo">Update &amp; restart</button><button class="btn sm" id="tNotesBtn">Release notes</button><button class="btn sm" id="tLater">Later</button></div>
+</div>
 
 <div class="modal" id="modal" hidden>
   <div class="mbox">

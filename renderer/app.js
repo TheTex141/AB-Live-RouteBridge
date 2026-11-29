@@ -353,6 +353,61 @@ async function send(tags) {
   }
 }
 
+/* ---------- updates ---------- */
+const U = { info: null };
+function mb(n) { return (n / 1048576).toFixed(1) + ' MB'; }
+function shortNotes(md) {
+  return String(md || '').replace(/\r/g, '').split('\n').map(l => l.replace(/^[#>*\-\s|]+/, '').trim())
+    .filter(l => l && !/^(download|platform|---|mac|windows|if this build|\*\*)/i.test(l)).slice(0, 3).join(' · ');
+}
+async function checkUpdates(manual) {
+  $('updStatus').textContent = 'Checking…'; $('updCheck').disabled = true;
+  try {
+    const i = U.info = await window.rb.checkUpdate();
+    $('updLatest').textContent = 'v' + i.latest;
+    $('updGo').hidden = !i.newer;
+    $('updStatus').textContent = i.newer ? `v${i.latest} is available${i.asset ? ' (' + mb(i.asset.size) + ')' : ''}.` : `You're on the latest version. Checked ${new Date().toLocaleTimeString()}.`;
+    if (i.newer) {
+      $('tVer').textContent = 'v' + i.latest; $('tNotes').textContent = shortNotes(i.notes) || 'A new version is ready to install.';
+      $('updToast').hidden = false;
+      log(`Update available: v${i.latest} (you have v${i.current})`, 'warn');
+    } else if (manual) log('RouteBridge is up to date', 'ok');
+  } catch (e) {
+    $('updStatus').textContent = 'Could not check: ' + String(e.message).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+  }
+  $('updCheck').disabled = false;
+}
+async function installUpdate() {
+  const i = U.info; if (!i?.newer) return;
+  const connected = Object.values(S.live).some(l => l.connected);
+  if (!(await confirmBox('Update RouteBridge', `<p>Download <b>v${esc(i.latest)}</b>${i.asset ? ' (' + mb(i.asset.size) + ')' : ''}, install it and restart the app.</p>
+    ${connected ? '<p class="hint">Connected devices will be disconnected. Nothing on them changes.</p>' : ''}
+    ${i.flavour === 'mac' ? '<p class="hint">macOS may ask again to allow RouteBridge on the local network — click Allow.</p>' : ''}`, 'Update & restart'))) return;
+  $('updToast').hidden = false; $('tGo').disabled = $('updGo').disabled = true;
+  $('tBarWrap').hidden = $('tProg').hidden = false; $('tProg').textContent = 'Starting download…';
+  log(`Downloading v${i.latest}…`);
+  try {
+    const r = await window.rb.installUpdate();
+    if (r.mode === 'restart') { $('tProg').textContent = 'Installing — RouteBridge will reopen in a moment…'; log('Installing update — restarting…', 'ok'); }
+    else { $('tProg').textContent = r.reason || 'Downloaded — finish installing from the window that opened.'; log('Update downloaded — opened it for you to install', 'warn'); }
+  } catch (e) {
+    const m = String(e.message).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+    $('tProg').textContent = 'Update failed: ' + m; log('Update failed: ' + m, 'err');
+    $('tGo').disabled = $('updGo').disabled = false;
+  }
+}
+window.rb.on('upd:progress', ({ got, total }) => {
+  const pct = total ? Math.round(got / total * 100) : 0;
+  $('tBar').style.width = pct + '%';
+  $('tProg').textContent = total ? `${mb(got)} of ${mb(total)} · ${pct}%` : mb(got);
+});
+$('updCheck').onclick = () => checkUpdates(true);
+$('updGo').onclick = installUpdate;
+$('tGo').onclick = installUpdate;
+$('tLater').onclick = () => { $('updToast').hidden = true; };
+$('tNotesBtn').onclick = () => U.info && window.rb.openUrl(U.info.url);
+$('updAuto').onchange = () => saveSettings({ autoUpdateCheck: $('updAuto').checked });
+
 /* ---------- events ---------- */
 let rTimer;
 const soon = () => { clearTimeout(rTimer); rTimer = setTimeout(renderAll, 150); };
@@ -441,7 +496,9 @@ document.addEventListener('keydown', e => {
 
 (async function init() {
   S.settings = await window.rb.getSettings();
-  try { $('appVer').textContent = 'v' + await window.rb.version(); } catch {}
+  try { const v = 'v' + await window.rb.version(); $('appVer').textContent = v; $('updCur').textContent = v; } catch {}
+  $('updAuto').checked = S.settings.autoUpdateCheck !== false;
+  if ($('updAuto').checked) setTimeout(() => checkUpdates(false), 3000);
   const st = S.settings, f = { ...DEFAULT_FORMAT, ...(st.format || {}) };
   $('fVhIn').value = f.videohubIn; $('fVhOut').value = f.videohubOut; $('fAtem').value = f.atem; $('fEmpty').checked = f.emptyNumbers !== false;
   if (st.lastGsheet) $('gsUrl').value = st.lastGsheet;

@@ -239,3 +239,20 @@ main { grid-template-columns: clamp(300px, 24vw, 360px) minmax(0, 1fr); }
 .split td:nth-child(2) { overflow-wrap: anywhere; }
 td.num { white-space: nowrap; }
 .split th:first-child { width: 60px; }
+
+/* ---- updates (v1.4.0) ---- */
+.updrow { display: flex; justify-content: space-between; align-items: center; padding: 3px 0; }
+.updrow .mono { color: var(--text); font-size: 13px; }
+.toast { position: fixed; right: 20px; top: 86px; z-index: 9; width: 380px; max-width: calc(100vw - 40px);
+  background: linear-gradient(180deg, var(--panel2), var(--panel)); border: 1px solid var(--line2); border-left: 4px solid var(--accent);
+  border-radius: 10px; padding: 16px 18px; box-shadow: 0 30px 80px rgba(0,0,0,.6), 0 0 0 1px rgba(46,98,180,.15); }
+.toast[hidden] { display: none; }
+.toast .eyebrow { margin-bottom: 6px; }
+.toast .tt { font: 800 26px var(--display); text-transform: uppercase; color: var(--text); letter-spacing: .03em; }
+.toast .hint { margin: 6px 0 10px; max-height: 90px; overflow: hidden; }
+.toast .row { gap: 8px; }
+.bar { height: 6px; background: var(--raise); border-radius: 3px; overflow: hidden; margin: 8px 0 4px; }
+.bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .15s; }
+.tbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tbtns #tGo { grid-column: 1 / -1; }
+.tbtns .btn { min-width: 0; width: 100%; }
