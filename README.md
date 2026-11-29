@@ -41,8 +41,15 @@ npm test           # parser + mock Videohub (pass a master-doc export path to te
 npm run dist:mac   # .dmg on a Mac
 npm run dist:win   # installer + portable .exe on Windows
 ```
-Or push the project to GitHub and run **Actions → Build RouteBridge** to get both installers.
+Or let GitHub build them: **Actions → Build RouteBridge → Run workflow** gives you both installers as downloads. Pushing a version tag (e.g. `v1.1.0`) also publishes them on the **Releases** page.
 
-The Mac build isn't signed, so the first time you open it, right-click the app and choose **Open**.
+| Platform | File | Runs on |
+|---|---|---|
+| macOS | `AB LIVE RouteBridge-x.y.z-universal.dmg` | Intel and Apple Silicon |
+| Windows | `AB LIVE RouteBridge Setup x.y.z.exe` (installer) or the portable `.exe` | Windows 10/11, 64-bit |
+
+The builds aren't code-signed, so each system warns you the first time:
+- **Mac:** right-click the app and choose **Open**. Or go to System Settings → Privacy & Security and click **Open Anyway**.
+- **Windows:** on the SmartScreen prompt, click **More info → Run anyway**.
 
 ATEM control uses [`atem-connection`](https://github.com/nrkno/sofie-atem-connection). Videohub control uses Blackmagic's TCP protocol on port 9990.
