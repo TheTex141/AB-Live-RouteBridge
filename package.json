@@ -1,7 +1,7 @@
 {
   "name": "ablive-routebridge",
   "productName": "AB LIVE RouteBridge",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "description": "Push routing and labels from a spreadsheet or Google Sheet to Blackmagic Videohub and ATEM",
   "author": "AB LIVE",
   "main": "main.js",
@@ -77,6 +77,7 @@
     ],
     "portable": {
       "artifactName": "${productName}-${version}-win-portable.${ext}"
-    }
+    },
+    "afterPack": "build/afterPack.js"
   }
 }

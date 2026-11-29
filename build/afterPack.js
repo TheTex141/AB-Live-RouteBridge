@@ -1,0 +1,16 @@
+// Ad-hoc sign the macOS app when no real Developer ID is configured.
+// Without any signature macOS can't attach privacy permissions (Local Network) to the app,
+// so connections to Videohubs/ATEMs fail with EHOSTUNREACH even when the toggle is ON.
+'use strict';
+const { execFileSync } = require('child_process');
+const path = require('path');
+
+exports.default = async function afterPack(context) {
+  if (context.electronPlatformName !== 'darwin') return;
+  if (process.env.CSC_LINK) return;                    // real signing happens later
+  const appPath = path.join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`);
+  const ent = path.join(__dirname, 'entitlements.mac.plist');
+  console.log(`  • ad-hoc signing  ${appPath}`);
+  execFileSync('codesign', ['--force', '--deep', '--sign', '-', '--entitlements', ent, appPath], { stdio: 'inherit' });
+  execFileSync('codesign', ['--verify', '--deep', '--strict', '--verbose=2', appPath], { stdio: 'inherit' });
+};
