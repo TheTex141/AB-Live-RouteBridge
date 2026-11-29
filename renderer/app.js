@@ -48,11 +48,6 @@ async function setOv(tag, fn) {
   await saveSettings({ overrides: all });
 }
 function fmt() { return { videohubIn: $('fVhIn').value, videohubOut: $('fVhOut').value, atem: $('fAtem').value, emptyNumbers: $('fEmpty').checked }; }
-function stPill(status) {
-  if (!status) return '';
-  const cls = /done|ok|live/i.test(status) ? 'ok' : /connect/i.test(status) ? 'con' : '';
-  return `<span class="sheetst ${cls}">${esc(status)}</span>`;
-}
 function typeOf(block) { return devCfg(block.tag).type || block.type; }
 function controllable() { return (S.sheet?.blocks || []).filter(b => ['videohub', 'atem'].includes(typeOf(b))); }
 
@@ -93,7 +88,7 @@ async function rebuildPlans() {
     const t = typeOf(b), ov = getOv(b.tag);
     S.plans[b.tag] = await window.rb.plan({
       block: b, type: t,
-      opts: { format: fmt(), skipNC: $('oSkipNC').checked, overrides: t === 'videohub' ? ov.routes : { aux: ov.aux, shorts: ov.shorts } }
+      opts: { format: fmt(), overrides: t === 'videohub' ? ov.routes : { aux: ov.aux, shorts: ov.shorts } }
     });
   }
   renderAll();
@@ -202,7 +197,7 @@ function vhView(b, p, L) {
   const ins = p.inRows.map(r => {
     const want = p.inputs[r.idx], cur = st?.inputLabels?.[r.idx];
     const chg = want !== undefined && want !== cur;
-    return `<tr class="${r.nc ? 'nc' : ''} ${st && chg ? 'changed' : ''}"><td class="num">${r.idx + 1}</td><td class="st">${stPill(r.status)}</td>
+    return `<tr class="${st && chg ? 'changed' : ''}"><td class="num">${r.idx + 1}</td>
       <td>${want !== undefined ? esc(want) : '<span class="cur">—</span>'}${st && chg && cur ? `<div class="cur strike">${esc(cur)}</div>` : ''}
       ${r.from ? `<div class="cur">${esc(r.from)}</div>` : ''}</td>
       <td class="st">${want === undefined ? '' : changedPill(chg, !!st)}</td></tr>`;
@@ -224,7 +219,7 @@ function vhView(b, p, L) {
     if (r.how === 'unresolved') status = '<span class="pill unres">No match</span>';
     else if (r.how === 'manual') status = '<span class="pill man">Manual</span>';
     if (want !== undefined || route !== undefined) status += ' ' + changedPill(lblChg || rtChg, !!st);
-    return `<tr class="${r.nc ? 'nc' : ''} ${st && (lblChg || rtChg) ? 'changed' : ''}"><td class="num">${r.idx + 1}</td><td class="st">${stPill(r.status)}</td>
+    return `<tr class="${st && (lblChg || rtChg) ? 'changed' : ''}"><td class="num">${r.idx + 1}</td>
       <td>${want !== undefined ? esc(want) : '<span class="cur">—</span>'}${st && lblChg && cur ? `<div class="cur strike">${esc(cur)}</div>` : ''}
         ${r.to ? `<div class="cur">→ ${esc(r.to)}</div>` : ''}</td>
       <td class="arrow">◀</td>
@@ -235,8 +230,8 @@ function vhView(b, p, L) {
         <div class="pills">${status}${locked ? ' <span class="pill lock">Locked</span>' : ''}</div></td></tr>`;
   }).join('');
   return `<div class="split">
-    <div><div class="section-h">Inputs · ${p.inRows.length}</div><table><thead><tr><th>In</th><th>Sheet</th><th>Label sent</th><th></th></tr></thead><tbody>${ins}</tbody></table></div>
-    <div><div class="section-h">Outputs · ${p.outRows.length}</div><table><thead><tr><th>Out</th><th>Sheet</th><th>Label sent</th><th></th><th>Source</th></tr></thead><tbody>${outs}</tbody></table></div>
+    <div><div class="section-h">Inputs · ${p.inRows.length}</div><table><thead><tr><th>In</th><th>Label sent</th><th></th></tr></thead><tbody>${ins}</tbody></table></div>
+    <div><div class="section-h">Outputs · ${p.outRows.length}</div><table><thead><tr><th>Out</th><th>Label sent</th><th></th><th>Source</th></tr></thead><tbody>${outs}</tbody></table></div>
   </div>`;
 }
 
@@ -249,7 +244,7 @@ function atemView(b, p, L) {
   const ins = p.inRows.map(r => {
     const want = p.inputs[r.id], cur = st?.inputs?.[r.id];
     const chg = want && (!cur || cur.longName !== want.long || cur.shortName !== want.short);
-    return `<tr class="${r.nc ? 'nc' : ''} ${st && chg ? 'changed' : ''}"><td class="num">${r.id}</td><td class="st">${stPill(r.status)}</td>
+    return `<tr class="${st && chg ? 'changed' : ''}"><td class="num">${r.id}</td>
       <td>${want ? esc(want.long) : '<span class="cur">—</span>'}${st && chg && cur ? `<div class="cur strike">${esc(cur.longName)}</div>` : ''}
         ${r.from ? `<div class="cur">${esc(r.from)}</div>` : ''}</td>
       <td>${want ? `<input class="short ${r.shortManual ? 'manual' : ''}" data-act="short" data-id="${r.id}" value="${esc(want.short)}" maxlength="4" spellcheck="false">` : ''}
@@ -262,7 +257,7 @@ function atemView(b, p, L) {
   };
   const outs = p.outRows.map(r => {
     if (r.how === 'fixed') {
-      return `<tr><td class="num">${esc(r.port)}</td><td class="st">${stPill(r.status)}</td><td>${esc(r.label)}${r.to ? `<div class="cur">→ ${esc(r.to)}</div>` : ''}</td>
+      return `<tr><td class="num">${esc(r.port)}</td><td>${esc(r.label)}${r.to ? `<div class="cur">→ ${esc(r.to)}</div>` : ''}</td>
         <td colspan="2"><span class="pill fixed">Fixed output</span></td></tr>`;
     }
     const src = p.aux[r.bus], cur = st?.aux?.[r.bus];
@@ -270,14 +265,14 @@ function atemView(b, p, L) {
     const sel = `<select class="rsel ${r.how === 'manual' ? 'manual' : ''}" data-act="aux" data-bus="${r.bus}">
       <option value="">${r.how === 'name' ? 'Auto · ' + esc(atemSrcName(p, st, r.src)) : 'Auto · name only'}</option>
       <option value="skip" ${r.how === 'skip' ? 'selected' : ''}>Leave as it is</option>${srcOpts(r.how === 'manual' ? r.src : -1)}</select>`;
-    return `<tr class="${r.nc ? 'nc' : ''} ${st && chg ? 'changed' : ''}"><td class="num">AUX ${r.bus + 1}</td><td class="st">${stPill(r.status)}</td>
+    return `<tr class="${st && chg ? 'changed' : ''}"><td class="num">AUX ${r.bus + 1}</td>
       <td>${esc(r.label || '—')}${r.to ? `<div class="cur">→ ${esc(r.to)}</div>` : ''}</td>
       <td>${sel}${st && cur !== undefined ? `<div class="cur ${chg ? 'strike' : ''}">now: ${esc(atemSrcName(p, st, cur))}</div>` : ''}</td>
       <td class="st">${src !== undefined ? changedPill(chg, !!st) : '<span class="pill fixed">Name only</span>'}</td></tr>`;
   }).join('');
   return `<div class="split">
-    <div><div class="section-h">Inputs · ${p.inRows.length}</div><table><thead><tr><th>In</th><th>Sheet</th><th>Long name</th><th>Short</th><th></th></tr></thead><tbody>${ins}</tbody></table></div>
-    <div><div class="section-h">Outputs</div><table><thead><tr><th>Out</th><th>Sheet</th><th>Name</th><th>Aux source</th><th></th></tr></thead><tbody>${outs}</tbody></table>
+    <div><div class="section-h">Inputs · ${p.inRows.length}</div><table><thead><tr><th>In</th><th>Long name</th><th>Short</th><th></th></tr></thead><tbody>${ins}</tbody></table></div>
+    <div><div class="section-h">Outputs</div><table><thead><tr><th>Out</th><th>Name</th><th>Aux source</th><th></th></tr></thead><tbody>${outs}</tbody></table>
     <p class="hint">Aux names are sent as the ATEM output labels. An aux is only re-routed when its Route / Label matches an ATEM input name (or PGM, PVW, Clean Feed…), or when you pick a source.</p></div>
   </div>`;
 }
@@ -407,7 +402,6 @@ $('view').addEventListener('click', async e => {
 });
 
 ['fVhIn', 'fVhOut', 'fAtem', 'fEmpty'].forEach(id => $(id).addEventListener('change', async () => { await saveSettings({ format: fmt() }); await rebuildPlans(); }));
-['oSkipNC'].forEach(id => $(id).addEventListener('change', rebuildPlans));
 ['oForce', 'oVhIn', 'oVhOut', 'oVhRoute', 'oAtemNames', 'oAtemAuxN', 'oAtemAux'].forEach(id => $(id).addEventListener('change', renderAll));
 $('sendAll').onclick = () => send(controllable().map(b => b.tag));
 $('logClear').onclick = () => { $('log').innerHTML = ''; };

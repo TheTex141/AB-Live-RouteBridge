@@ -22,7 +22,6 @@ const s = v => String(v ?? '').trim();
 const low = v => s(v).toLowerCase().replace(/\s+/g, ' ');
 const nameKey = v => low(v).replace(/[^a-z0-9]/g, '');
 const isEmpty = v => EMPTY.has(low(v));
-const isNC = st => /^n\/?c$|not connected|unused|blocked|broken/i.test(s(st));
 
 function guessType(tag, model) {
   const t = `${tag} ${model}`.toLowerCase();
@@ -142,27 +141,23 @@ function videohubPlan(block, opts = {}) {
     const n = portNum(i.port);
     if (n === null) continue;
     const idx = n - 1;
-    const nc = isNC(i.status);
     const usable = !isEmpty(i.label) && !/blocked/i.test(i.srcDev);
     // Empty rows still get their number ("05 |") unless turned off
     const sent = usable ? formatLabel(fmt.videohubIn, n, i.label) : (fmt.emptyNumbers ? formatLabel(fmt.videohubIn, n, '') : '');
-    plan.inRows.push({ idx, status: i.status, label: usable ? i.label : '', sent, from: [i.srcDev, i.srcPort].filter(Boolean).join(' · '), nc });
-    if (opts.skipNC && nc) continue;
+    plan.inRows.push({ idx, label: usable ? i.label : '', sent, from: [i.srcDev, i.srcPort].filter(Boolean).join(' · ') });
     if (sent) plan.inputs[idx] = sent;
     if (!usable) continue;
     const k = nameKey(i.label);
-    (byName[k] = byName[k] || []).push({ idx, nc });
+    (byName[k] = byName[k] || []).push({ idx });
   }
   for (const o of block.outputs) {
     const n = portNum(o.port);
     if (n === null) continue;
     const idx = n - 1;
-    const nc = isNC(o.status);
     const label = !isEmpty(o.label) ? o.label : (!isEmpty(o.route) ? o.route : '');
     const sent = label ? formatLabel(fmt.videohubOut, n, label) : (fmt.emptyNumbers ? formatLabel(fmt.videohubOut, n, '') : '');
-    const row = { idx, status: o.status, label, sent, route: isEmpty(o.route) ? '' : o.route, to: [o.dstDev, o.dstPort].filter(x => x && !isEmpty(x)).join(' · '), nc, src: null, how: null, note: '' };
+    const row = { idx, label, sent, route: isEmpty(o.route) ? '' : o.route, to: [o.dstDev, o.dstPort].filter(x => x && !isEmpty(x)).join(' · '), src: null, how: null, note: '' };
     plan.outRows.push(row);
-    if (opts.skipNC && nc) continue;
     if (sent) plan.outputs[idx] = sent;
     const o2 = ov[idx];
     if (o2 === 'skip') { row.how = 'skip'; continue; }
@@ -176,10 +171,9 @@ function videohubPlan(block, opts = {}) {
       if (near.length === 1) row.suggest = near[0][1][0].idx;
       continue;
     }
-    const pick = hits.find(h => !h.nc) || hits[0];
+    const pick = hits[0];
     row.src = pick.idx; row.how = 'name'; plan.routes[idx] = pick.idx;
     if (hits.length > 1) row.note = `"${row.route}" is on inputs ${hits.map(h => h.idx + 1).join(', ')} — using ${pick.idx + 1}`;
-    else if (pick.nc) row.note = `Input ${pick.idx + 1} is marked N/C`;
   }
   const unresolved = plan.outRows.filter(r => r.how === 'unresolved');
   if (unresolved.length) plan.warnings.push(`${unresolved.length} output route(s) don't match an input name — pick them manually or they'll be left as they are.`);
@@ -211,24 +205,22 @@ function atemPlan(block, opts = {}) {
   for (const i of block.inputs) {
     const n = portNum(i.port);
     if (n === null) continue;
-    const nc = isNC(i.status);
     const usable = !isEmpty(i.label) && !/blocked/i.test(i.srcDev);
     const full = usable ? formatLabel(fmt.atem, n, i.label) : '';
     const long = full.slice(0, 20);
     const short = usable ? (shorts[n] || autoShort(i.label)).slice(0, 4) : '';
-    plan.inRows.push({ id: n, status: i.status, label: long, short, shortManual: !!shorts[n], from: [i.srcDev, i.srcPort].filter(Boolean).join(' · '), nc, trimmed: full.length > 20 });
-    if (!usable || (opts.skipNC && nc)) continue;
+    plan.inRows.push({ id: n, label: long, short, shortManual: !!shorts[n], from: [i.srcDev, i.srcPort].filter(Boolean).join(' · '), trimmed: full.length > 20 });
+    if (!usable) continue;
     plan.inputs[n] = { long, short };
     byName[nameKey(i.label)] = n;
   }
   for (const o of block.outputs) {
     const n = portNum(o.port);
     const label = !isEmpty(o.label) ? o.label : (!isEmpty(o.route) ? o.route : '');
-    const row = { port: o.port, bus: n !== null ? n - 1 : null, status: o.status, label, route: isEmpty(o.route) ? '' : o.route,
-      to: [o.dstDev, o.dstPort].filter(x => x && !isEmpty(x)).join(' · '), nc: isNC(o.status), src: null, how: null };
+    const row = { port: o.port, bus: n !== null ? n - 1 : null, label, route: isEmpty(o.route) ? '' : o.route,
+      to: [o.dstDev, o.dstPort].filter(x => x && !isEmpty(x)).join(' · '), src: null, how: null };
     plan.outRows.push(row);
     if (n === null) { row.how = 'fixed'; continue; }           // M/E1, MVW1… are fixed outputs
-    if (opts.skipNC && row.nc) continue;
     if (label) plan.auxNames[row.bus] = label.slice(0, 20);
     const o2 = ov.aux && ov.aux[row.bus];
     if (o2 === 'skip') { row.how = 'skip'; continue; }

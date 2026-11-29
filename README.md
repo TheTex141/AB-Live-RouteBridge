@@ -12,7 +12,7 @@ This app reads your master document's **Video I/O** tab exactly as you've laid i
 5. Press **↻ Update** (Ctrl/Cmd+R), or turn on **Auto**, to pull your latest edits. Updating only refreshes the preview; nothing goes to a device until you send.
 
 ## How your sheet is read
-- **Columns** are found by their header names: `#`, status, `Source Device`, `Source Device Port`, `Default Label` for inputs, and `#`, status, `Route / Label`, `Dest. Device`, `Device Port`, `Label` for outputs. The app looks for that header row in each tab.
+- **Columns** are found by their header names: `#`, `Source Device`, `Source Device Port`, `Default Label` for inputs, and `#`, `Route / Label`, `Dest. Device`, `Device Port`, `Label` for outputs. The app looks for that header row in each tab.
 - **Videohub input labels** come from *Default Label*.
 - **Videohub output labels** come from *Label*. If *Label* is empty, *Route / Label* is used instead.
 - **Videohub routing**: each output's *Route / Label* is matched by name against the Default Labels of that block's inputs. The match ignores case, spaces and punctuation.
@@ -21,7 +21,8 @@ This app reads your master document's **Video I/O** tab exactly as you've laid i
 - **ATEM**: *Default Label* sets the input long names, and short names are generated automatically (click one to edit it).
   - Numbered outputs are treated as Aux outputs and named from *Label*. An Aux is re-routed only when its *Route / Label* matches an ATEM input name or PGM, PVW or Clean Feed.
   - Outputs like `M/E1` and `MVW1` are fixed and left alone.
-- **Skipped rows**: `[ BLOCKED ]`, `x` and `-` are ignored. You can also skip any row marked N/C.
+- **Status column** (Done / Connected / N/C) is ignored; every row is sent.
+- **Ignored values:** `[ BLOCKED ]`, `x` and `-` count as an empty label.
 
 ## Label format
 The default for Videohub labels is `{NN} | {label}`, which gives `01 | ATEM MVW 1`. ATEM names default to just `{label}`, because they're limited to 20 characters. You can change both under **Label format**:
