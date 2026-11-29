@@ -1,0 +1,48 @@
+# AB LIVE RouteBridge v1.1.0
+
+This app reads your master document's **Video I/O** tab exactly as you've laid it out. It then pushes labels and routing to Blackmagic **Videohubs** and **ATEMs**, on macOS and Windows.
+
+## Using it
+1. Paste the Google Sheet link and press **Load**. The sheet must be shared as *Anyone with the link → Viewer*. You can also **Open file…** to load an .xlsx or .csv export.
+2. Every `[ AREA | Device ]` block in the tab is detected.
+   - Videohub and ATEM blocks appear as device cards, with their IPs filled in from the **Equipment** tab.
+   - Other blocks (Multiview, CG, PCs) are listed under **Other blocks**. You can switch any of them to Videohub or ATEM.
+3. Press **Connect**. The preview shows what the device has now next to what the sheet says, and marks the rows that will change.
+4. Press **Send to …** for one device, or **TAKE ALL CONNECTED** for all of them. A confirmation box comes up first, and only the changes are sent.
+5. Press **↻ Update** (Ctrl/Cmd+R), or turn on **Auto**, to pull your latest edits. Updating only refreshes the preview; nothing goes to a device until you send.
+
+## How your sheet is read
+- **Columns** are found by their header names: `#`, status, `Source Device`, `Source Device Port`, `Default Label` for inputs, and `#`, status, `Route / Label`, `Dest. Device`, `Device Port`, `Label` for outputs. The app looks for that header row in each tab.
+- **Videohub input labels** come from *Default Label*.
+- **Videohub output labels** come from *Label*. If *Label* is empty, *Route / Label* is used instead.
+- **Videohub routing**: each output's *Route / Label* is matched by name against the Default Labels of that block's inputs. The match ignores case, spaces and punctuation.
+  - If there's no match, the output is flagged **No match** and left as it is. You can pick a source from the dropdown, which is remembered for that tab and device.
+  - When a name is close to an input (e.g. `Wide` and `Wide Cam`), the app offers it as a suggestion.
+- **ATEM**: *Default Label* sets the input long names, and short names are generated automatically (click one to edit it).
+  - Numbered outputs are treated as Aux outputs and named from *Label*. An Aux is re-routed only when its *Route / Label* matches an ATEM input name or PGM, PVW or Clean Feed.
+  - Outputs like `M/E1` and `MVW1` are fixed and left alone.
+- **Skipped rows**: `[ BLOCKED ]`, `x` and `-` are ignored. You can also skip any row marked N/C.
+
+## Label format
+The default for Videohub labels is `{NN} | {label}`, which gives `01 | ATEM MVW 1`. ATEM names default to just `{label}`, because they're limited to 20 characters. You can change both under **Label format**:
+
+| Token | Gives |
+|---|---|
+| `{N}` | 1 |
+| `{NN}` | 01 |
+| `{NNN}` | 001 |
+| `{label}` | the text from the sheet |
+
+## Building
+```
+npm install
+npm start          # dev
+npm test           # parser + mock Videohub (pass a master-doc export path to test your own)
+npm run dist:mac   # .dmg on a Mac
+npm run dist:win   # installer + portable .exe on Windows
+```
+Or push the project to GitHub and run **Actions → Build RouteBridge** to get both installers.
+
+The Mac build isn't signed, so the first time you open it, right-click the app and choose **Open**.
+
+ATEM control uses [`atem-connection`](https://github.com/nrkno/sofie-atem-connection). Videohub control uses Blackmagic's TCP protocol on port 9990.

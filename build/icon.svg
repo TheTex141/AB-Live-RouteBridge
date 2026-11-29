@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs><radialGradient id="g" cx=".7" cy=".1" r=".9"><stop offset="0" stop-color="#1b3f7a"/><stop offset=".6" stop-color="#0B0F16"/><stop offset="1" stop-color="#06080C"/></radialGradient></defs>
+<rect x="64" y="64" width="896" height="896" rx="200" fill="url(#g)"/>
+<g stroke="#2E7CF6" stroke-width="10" opacity=".55">
+<line x1="250" y1="420" x2="774" y2="420"/><line x1="250" y1="490" x2="774" y2="490"/><line x1="250" y1="560" x2="774" y2="560"/><line x1="250" y1="630" x2="774" y2="630"/><line x1="250" y1="700" x2="774" y2="700"/>
+<line x1="300" y1="390" x2="300" y2="730"/><line x1="406" y1="390" x2="406" y2="730"/><line x1="512" y1="390" x2="512" y2="730"/><line x1="618" y1="390" x2="618" y2="730"/><line x1="724" y1="390" x2="724" y2="730"/>
+</g>
+<g fill="#3FC5FF"><circle cx="406" cy="490" r="24"/><circle cx="512" cy="630" r="24"/><circle cx="724" cy="560" r="24"/><circle cx="300" cy="700" r="24"/></g>
+<text x="512" y="330" text-anchor="middle" font-family="Arial Narrow,Arial,sans-serif" font-weight="800" font-size="190" fill="#fff">AB</text>
+<g transform="translate(512 840) skewX(-8)"><rect x="-200" y="-82" width="400" height="120" rx="14" fill="#E3141F"/><text x="0" y="14" text-anchor="middle" font-family="Arial Narrow,Arial,sans-serif" font-weight="800" font-style="italic" font-size="96" fill="#fff">ROUTE</text></g>
+</svg>

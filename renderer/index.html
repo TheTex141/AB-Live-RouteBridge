@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:">
+<title>AB LIVE RouteBridge</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="ab">AB</span><span class="live">LIVE</span>
+    <span class="app">RouteBridge</span>
+    <span class="ver">v1.1.0</span>
+  </div>
+  <div class="file">
+    <div class="gsheet">
+      <div class="lbl">Google Sheet link</div>
+      <div class="row"><input id="gsUrl" placeholder="Paste https://docs.google.com/spreadsheets/d/…" spellcheck="false"><button class="btn sm" id="gsLoad">Load</button></div>
+    </div>
+    <button class="btn ghost sm" id="btnOpen" title="Open an .xlsx / .csv export instead">Open file…</button>
+    <button class="btn" id="btnRefresh" disabled title="Pull the latest version of the sheet (Ctrl/Cmd+R)">↻ Update</button>
+    <label class="chk auto"><input type="checkbox" id="autoOn"> Auto&nbsp;<select id="autoSec"><option value="15">15s</option><option value="30" selected>30s</option><option value="60">60s</option></select></label>
+    <div class="fileinfo">
+      <div class="lbl">Source · <span id="lastPull">—</span></div>
+      <div class="val" id="fileName">Nothing loaded</div>
+    </div>
+    <div class="sheetpick">
+      <div class="lbl">Tab</div>
+      <select id="sheetSel" disabled><option>—</option></select>
+    </div>
+  </div>
+</header>
+
+<main>
+  <aside class="side">
+    <section class="card">
+      <h3>Devices in this tab</h3>
+      <div id="devList"><p class="hint">Load your master document — every <span class="mono">[ AREA | Device ]</span> block that's a Videohub or ATEM shows up here.</p></div>
+      <details class="others" id="othersWrap" hidden>
+        <summary>Other blocks (<span id="othersN">0</span>)</summary>
+        <div id="othersList"></div>
+      </details>
+    </section>
+
+    <section class="card">
+      <h3>Label format</h3>
+      <div class="fmt">
+        <label>Videohub inputs<input id="fVhIn" spellcheck="false"></label>
+        <label>Videohub outputs<input id="fVhOut" spellcheck="false"></label>
+        <label>ATEM inputs<input id="fAtem" spellcheck="false"></label>
+      </div>
+      <p class="hint"><span class="mono">{NN}</span> = 01 · <span class="mono">{N}</span> = 1 · <span class="mono">{NNN}</span> = 001 · <span class="mono">{label}</span> = text from the sheet. ATEM names max 20 characters.</p>
+    </section>
+
+    <section class="card">
+      <h3>Send</h3>
+      <div class="sendgrp">
+        <div class="sgh">Videohub</div>
+        <label class="chk"><input type="checkbox" id="oVhIn" checked> Input labels</label>
+        <label class="chk"><input type="checkbox" id="oVhOut" checked> Output labels</label>
+        <label class="chk"><input type="checkbox" id="oVhRoute" checked> Routing</label>
+      </div>
+      <div class="sendgrp">
+        <div class="sgh">ATEM</div>
+        <label class="chk"><input type="checkbox" id="oAtemNames" checked> Input names</label>
+        <label class="chk"><input type="checkbox" id="oAtemAuxN" checked> Aux output names</label>
+        <label class="chk"><input type="checkbox" id="oAtemAux" checked> Aux routing</label>
+      </div>
+      <label class="chk"><input type="checkbox" id="oSkipNC"> Skip rows marked N/C</label>
+      <label class="chk"><input type="checkbox" id="oForce"> Resend everything (not just changes)</label>
+      <button class="btn take wide" id="sendAll" disabled>TAKE ALL CONNECTED</button>
+    </section>
+  </aside>
+
+  <section class="content">
+    <nav class="tabs" id="tabs"></nav>
+    <div class="tablewrap" id="view">
+      <div class="empty">
+        <h2>Paste your master document</h2>
+        <p>Paste the Google Sheet link above (shared as <b>Anyone with the link → Viewer</b>), or open an export.</p>
+        <p>RouteBridge reads your <b>Video I/O</b> tab as it is: each <span class="mono">[ AREA | Device ]</span> block, inputs on the left, outputs on the right. IPs come from the Equipment tab.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="logbar">
+  <div class="loghead"><span>Log</span><button class="btn ghost xs" id="logClear">Clear</button></div>
+  <div class="log" id="log"></div>
+</footer>
+
+<div class="modal" id="modal" hidden>
+  <div class="mbox">
+    <h3 id="mTitle">Confirm</h3>
+    <div id="mBody"></div>
+    <div class="mbtns"><button class="btn ghost" id="mNo">Cancel</button><button class="btn take" id="mYes">Send</button></div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

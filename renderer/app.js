@@ -1,0 +1,425 @@
+'use strict';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const DEFAULT_FORMAT = { videohubIn: '{NN} | {label}', videohubOut: '{NN} | {label}', atem: '{label}' };
+
+const S = {
+  settings: {},
+  source: null, wb: null, analysis: null,
+  sheet: null,          // { name, blocks }
+  plans: {},            // tag → plan
+  live: {},             // tag → { connected, state }
+  tab: null,
+  autoTimer: null
+};
+
+const ATEM_NAMES = { 0: 'Black', 1000: 'Bars', 2001: 'Color 1', 2002: 'Color 2', 3010: 'MP1', 3011: 'MP1 Key', 3020: 'MP2', 3021: 'MP2 Key',
+  6000: 'SuperSource', 6001: 'SuperSource 2', 10010: 'M/E1 PGM', 10011: 'M/E1 PVW', 10020: 'M/E2 PGM', 10021: 'M/E2 PVW',
+  10030: 'M/E3 PGM', 10031: 'M/E3 PVW', 10040: 'M/E4 PGM', 10041: 'M/E4 PVW' };
+for (let i = 1; i <= 4; i++) ATEM_NAMES[7000 + i] = 'Clean Feed ' + i;
+
+/* ---------- small helpers ---------- */
+function log(msg, level = 'info') {
+  const el = document.createElement('div');
+  el.className = level;
+  el.innerHTML = `<time>${new Date().toLocaleTimeString()}</time>${esc(msg)}`;
+  $('log').appendChild(el); $('log').scrollTop = 1e9;
+}
+function confirmBox(title, html) {
+  return new Promise(res => {
+    $('mTitle').textContent = title; $('mBody').innerHTML = html; $('modal').hidden = false;
+    const done = v => { $('modal').hidden = true; $('mYes').onclick = $('mNo').onclick = null; res(v); };
+    $('mYes').onclick = () => done(true); $('mNo').onclick = () => done(false);
+  });
+}
+const saveSettings = (patch) => window.rb.setSettings(patch).then(s => (S.settings = s));
+const devCfg = (tag) => (S.settings.devices || {})[tag] || {};
+async function setDevCfg(tag, patch) {
+  const devices = { ...(S.settings.devices || {}) };
+  devices[tag] = { ...devices[tag], ...patch };
+  await saveSettings({ devices });
+}
+const ovKey = (tag) => `${S.sheet?.name}::${tag}`;
+const getOv = (tag) => (S.settings.overrides || {})[ovKey(tag)] || { routes: {}, aux: {}, shorts: {} };
+async function setOv(tag, fn) {
+  const all = { ...(S.settings.overrides || {}) };
+  const o = JSON.parse(JSON.stringify(getOv(tag)));
+  fn(o); all[ovKey(tag)] = o;
+  await saveSettings({ overrides: all });
+}
+function fmt() { return { videohubIn: $('fVhIn').value, videohubOut: $('fVhOut').value, atem: $('fAtem').value }; }
+function stPill(status) {
+  if (!status) return '';
+  const cls = /done|ok|live/i.test(status) ? 'ok' : /connect/i.test(status) ? 'con' : '';
+  return `<span class="sheetst ${cls}">${esc(status)}</span>`;
+}
+function typeOf(block) { return devCfg(block.tag).type || block.type; }
+function controllable() { return (S.sheet?.blocks || []).filter(b => ['videohub', 'atem'].includes(typeOf(b))); }
+
+/* ---------- loading ---------- */
+async function loadWorkbook(wb, keepSheet) {
+  S.wb = wb;
+  S.source = { kind: wb.gsheet ? 'gsheet' : 'file', path: wb.path };
+  $('fileName').textContent = wb.gsheet ? 'Google Sheet' : wb.path.split(/[\\/]/).pop();
+  $('fileName').title = wb.path;
+  $('lastPull').textContent = new Date().toLocaleTimeString();
+  $('btnRefresh').disabled = false;
+  S.analysis = await window.rb.analyze({ order: wb.order, sheets: wb.sheets });
+  const sel = $('sheetSel');
+  if (!S.analysis.sheets.length) {
+    sel.innerHTML = '<option>No Video I/O blocks found</option>'; sel.disabled = true;
+    log('No "[ AREA | Device ]" blocks with a Source Device / Route / Label header were found in any tab.', 'warn');
+    S.sheet = null; renderAll(); return;
+  }
+  sel.innerHTML = S.analysis.sheets.map(s => `<option>${esc(s.name)}</option>`).join('');
+  sel.disabled = S.analysis.sheets.length < 2;
+  const names = S.analysis.sheets.map(s => s.name);
+  const want = [keepSheet, S.settings.lastSheet].find(n => n && names.includes(n)) || names[0];
+  await selectSheet(want, true);
+}
+async function selectSheet(name, quiet) {
+  S.sheet = S.analysis.sheets.find(s => s.name === name);
+  $('sheetSel').value = name;
+  saveSettings({ lastSheet: name });
+  const ctl = controllable();
+  if (!S.tab || !ctl.find(b => b.tag === S.tab)) S.tab = ctl[0]?.tag || null;
+  await rebuildPlans();
+  if (!quiet) log(`Tab "${name}"`);
+  else log(`Loaded "${name}" — ${S.sheet.blocks.length} blocks, ${ctl.length} controllable`, 'ok');
+}
+async function rebuildPlans() {
+  S.plans = {};
+  for (const b of controllable()) {
+    const t = typeOf(b), ov = getOv(b.tag);
+    S.plans[b.tag] = await window.rb.plan({
+      block: b, type: t,
+      opts: { format: fmt(), skipNC: $('oSkipNC').checked, overrides: t === 'videohub' ? ov.routes : { aux: ov.aux, shorts: ov.shorts } }
+    });
+  }
+  renderAll();
+}
+async function refresh(silent) {
+  if (!S.source) return;
+  try {
+    const wb = S.source.kind === 'gsheet' ? await window.rb.loadGsheet(S.source.path) : await window.rb.openPath(S.source.path);
+    if (!wb) throw new Error('File not found');
+    const before = JSON.stringify(S.plans);
+    await loadWorkbook(wb, S.sheet?.name);
+    const changed = before !== JSON.stringify(S.plans);
+    if (!silent || changed) log(changed ? 'Sheet updated — preview refreshed (nothing sent yet)' : 'Sheet pulled — no changes', changed ? 'warn' : 'info');
+  } catch (e) { log('Update failed: ' + e.message, 'err'); }
+}
+
+/* ---------- change counting ---------- */
+function changes(tag) {
+  const p = S.plans[tag], L = S.live[tag];
+  if (!p) return null;
+  const force = $('oForce').checked;
+  const st = L && L.connected ? L.state : null;
+  const cnt = (want, have, on) => on ? Object.entries(want).filter(([k, v]) => force || !st || have?.[k] !== v).length : 0;
+  if (p.type === 'videohub') {
+    return {
+      inputs: cnt(p.inputs, st?.inputLabels, $('oVhIn').checked),
+      outputs: cnt(p.outputs, st?.outputLabels, $('oVhOut').checked),
+      routes: cnt(p.routes, st?.routing, $('oVhRoute').checked)
+    };
+  }
+  const names = $('oAtemNames').checked ? Object.entries(p.inputs).filter(([id, i]) => force || !st || st.inputs?.[id]?.longName !== i.long || st.inputs?.[id]?.shortName !== i.short).length : 0;
+  return { names, auxNames: $('oAtemAuxN').checked ? Object.keys(p.auxNames).length : 0, aux: cnt(p.aux, st?.aux, $('oAtemAux').checked) };
+}
+const total = c => (c ? Object.values(c).reduce((a, b) => a + b, 0) : 0);
+
+/* ---------- rendering ---------- */
+function renderAll() { renderDevices(); renderTabs(); renderView(); }
+
+function renderDevices() {
+  const blocks = S.sheet?.blocks || [];
+  const ctl = controllable();
+  const others = blocks.filter(b => !ctl.includes(b));
+  if (!blocks.length) { $('devList').innerHTML = '<p class="hint">No device blocks loaded.</p>'; $('othersWrap').hidden = true; return; }
+  $('devList').innerHTML = ctl.length ? ctl.map(b => {
+    const cfg = devCfg(b.tag), L = S.live[b.tag] || {};
+    const ip = cfg.ip || S.analysis.ips[b.tag] || '';
+    const c = changes(b.tag), n = total(c);
+    return `<div class="devcard ${S.tab === b.tag ? 'sel' : ''}" data-tag="${esc(b.tag)}">
+      <div class="devhead"><span class="dot ${L.connected ? 'on' : L.err ? 'err' : ''}"></span><span class="tag">${esc(b.name)}</span>
+        <span class="chg ${n ? '' : 'zero'}">${L.connected ? (n ? n + ' to send' : 'in sync') : ''}</span></div>
+      <div class="sub">${esc(b.model || '')}
+        <select data-act="type" title="Device type"><option value="videohub" ${typeOf(b) === 'videohub' ? 'selected' : ''}>Videohub</option><option value="atem" ${typeOf(b) === 'atem' ? 'selected' : ''}>ATEM</option><option value="ignore">Ignore</option></select></div>
+      <div class="row"><input data-act="ip" value="${esc(ip)}" placeholder="IP address" spellcheck="false">
+        <button class="btn sm ${L.connected ? 'ghost' : ''}" data-act="conn">${L.connected ? 'Disconnect' : 'Connect'}</button></div>
+      <div class="row"><button class="btn sm" data-act="send" ${L.connected ? '' : 'disabled'} style="flex:1">Send to ${esc(b.name.split('|').pop().trim())}</button></div>
+    </div>`;
+  }).join('') : '<p class="hint">No Videohub or ATEM blocks detected in this tab. Set a block\'s type under "Other blocks".</p>';
+  $('othersWrap').hidden = !others.length;
+  $('othersN').textContent = others.length;
+  $('othersList').innerHTML = others.map(b => `<div class="orow" data-tag="${esc(b.tag)}"><span>${esc(b.tag)}</span>
+    <select data-act="type"><option value="ignore">Ignore</option><option value="videohub">Videohub</option><option value="atem">ATEM</option></select></div>`).join('');
+  $('sendAll').disabled = !ctl.some(b => S.live[b.tag]?.connected);
+}
+
+function renderTabs() {
+  const ctl = controllable();
+  $('tabs').innerHTML = ctl.map(b => {
+    const p = S.plans[b.tag];
+    const L = S.live[b.tag];
+    const n = p?.outRows.filter(r => r.how === 'unresolved').length || 0;
+    return `<button data-tag="${esc(b.tag)}" class="${S.tab === b.tag ? 'on' : ''}"><span class="dot ${L?.connected ? 'on' : ''}"></span>${esc(b.name)}` +
+      `${n ? ` <span class="n warn has" title="unresolved routes">${n}</span>` : ''}</button>`;
+  }).join('');
+}
+
+function renderView() {
+  const view = $('view');
+  const b = controllable().find(x => x.tag === S.tab);
+  const p = b && S.plans[b.tag];
+  if (!b || !p) {
+    if (S.sheet) view.innerHTML = '<div class="empty"><h2>No device selected</h2><p>Pick a Videohub or ATEM block on the left.</p></div>';
+    return;
+  }
+  const scroll = S.renderedTab === b.tag ? view.scrollTop : 0;
+  S.renderedTab = b.tag;
+  const L = S.live[b.tag] || {};
+  const head = `<div class="blockhead"><h2>${esc(b.tag)}</h2><span class="m">${esc(b.model)} · ${p.type === 'atem' ? 'ATEM' : 'Videohub'}${L.connected ? ' · connected' : ''}</span>
+    <div class="acts">${p.type === 'videohub' ? '<button class="btn ghost xs" data-act="exportTxt">Export labels .txt</button>' : ''}</div></div>` +
+    (p.warnings.length ? `<ul class="warnlist">${p.warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : '');
+  view.innerHTML = head + (p.type === 'videohub' ? vhView(b, p, L) : atemView(b, p, L));
+  view.scrollTop = scroll;
+}
+
+function changedPill(isChanged, connected) {
+  if (!connected) return '<span class="pill new">Planned</span>';
+  return isChanged ? '<span class="pill chg">Change</span>' : '<span class="pill same">OK</span>';
+}
+
+function vhView(b, p, L) {
+  const st = L.connected ? L.state : null;
+  const nIn = Math.max(p.inRows.length, st?.inputs || 0);
+  const inName = i => `${i + 1} · ${p.inRows.find(r => r.idx === i)?.label || st?.inputLabels?.[i] || ''}`;
+  const ins = p.inRows.map(r => {
+    const want = p.inputs[r.idx], cur = st?.inputLabels?.[r.idx];
+    const chg = want !== undefined && want !== cur;
+    return `<tr class="${r.nc ? 'nc' : ''} ${st && chg ? 'changed' : ''}"><td class="num">${r.idx + 1}</td><td class="st">${stPill(r.status)}</td>
+      <td>${want !== undefined ? esc(want) : '<span class="cur">—</span>'}${st && chg && cur ? `<div class="cur strike">${esc(cur)}</div>` : ''}
+      ${r.from ? `<div class="cur">${esc(r.from)}</div>` : ''}</td>
+      <td class="st">${want === undefined ? '' : changedPill(chg, !!st)}</td></tr>`;
+  }).join('');
+  const options = (sel) => Array.from({ length: nIn }, (_, i) => `<option value="${i}" ${sel === i ? 'selected' : ''}>${esc(inName(i))}</option>`).join('');
+  const outs = p.outRows.map(r => {
+    const want = p.outputs[r.idx], cur = st?.outputLabels?.[r.idx];
+    const route = p.routes[r.idx], curR = st?.routing?.[r.idx];
+    const lblChg = want !== undefined && want !== cur;
+    const rtChg = route !== undefined && route !== curR;
+    const locked = st?.locks?.[r.idx] === 'L' || st?.locks?.[r.idx] === 'O';
+    const cls = r.how === 'manual' ? 'manual' : r.how === 'unresolved' ? 'unres' : '';
+    const autoLabel = r.how === 'name' ? `Auto · ${inName(r.src)}` : r.how === 'manual' ? 'Auto (from sheet)' : r.route ? `Auto · no match` : 'Auto · nothing in sheet';
+    const sel = `<select class="rsel ${cls}" data-act="route" data-out="${r.idx}">
+      <option value="">${esc(autoLabel)}</option>
+      <option value="skip" ${r.how === 'skip' ? 'selected' : ''}>Leave as it is</option>
+      ${options(r.how === 'manual' ? r.src : -1)}</select>`;
+    let status = '';
+    if (r.how === 'unresolved') status = '<span class="pill unres">No match</span>';
+    else if (r.how === 'manual') status = '<span class="pill man">Manual</span>';
+    if (want !== undefined || route !== undefined) status += ' ' + changedPill(lblChg || rtChg, !!st);
+    return `<tr class="${r.nc ? 'nc' : ''} ${st && (lblChg || rtChg) ? 'changed' : ''}"><td class="num">${r.idx + 1}</td><td class="st">${stPill(r.status)}</td>
+      <td>${want !== undefined ? esc(want) : '<span class="cur">—</span>'}${st && lblChg && cur ? `<div class="cur strike">${esc(cur)}</div>` : ''}
+        ${r.to ? `<div class="cur">→ ${esc(r.to)}</div>` : ''}</td>
+      <td class="arrow">◀</td>
+      <td>${r.route ? `<div class="cur">sheet: ${esc(r.route)}</div>` : ''}${sel}
+        ${st && curR !== undefined ? `<div class="cur ${rtChg ? 'strike' : ''}">now: ${esc(inName(curR))}</div>` : ''}
+        ${r.note ? `<div class="note">${esc(r.note)}</div>` : ''}
+        ${r.suggest !== undefined && r.how === 'unresolved' ? `<div class="sug" data-act="suggest" data-out="${r.idx}" data-in="${r.suggest}">Use ${esc(inName(r.suggest))}?</div>` : ''}</td>
+      <td class="st">${status}${locked ? ' <span class="pill lock">Locked</span>' : ''}</td></tr>`;
+  }).join('');
+  return `<div class="split">
+    <div><div class="section-h">Inputs · ${p.inRows.length}</div><table><thead><tr><th>In</th><th>Sheet</th><th>Label sent</th><th></th></tr></thead><tbody>${ins}</tbody></table></div>
+    <div><div class="section-h">Outputs · ${p.outRows.length}</div><table><thead><tr><th>Out</th><th>Sheet</th><th>Label sent</th><th></th><th>Source</th><th></th></tr></thead><tbody>${outs}</tbody></table></div>
+  </div>`;
+}
+
+function atemSrcName(p, st, id) {
+  if (id >= 1 && id <= 999) return `${id} · ${p.inputs[id]?.long || st?.inputs?.[id]?.longName || 'Input ' + id}`;
+  return ATEM_NAMES[id] || String(id);
+}
+function atemView(b, p, L) {
+  const st = L.connected ? L.state : null;
+  const ins = p.inRows.map(r => {
+    const want = p.inputs[r.id], cur = st?.inputs?.[r.id];
+    const chg = want && (!cur || cur.longName !== want.long || cur.shortName !== want.short);
+    return `<tr class="${r.nc ? 'nc' : ''} ${st && chg ? 'changed' : ''}"><td class="num">${r.id}</td><td class="st">${stPill(r.status)}</td>
+      <td>${want ? esc(want.long) : '<span class="cur">—</span>'}${st && chg && cur ? `<div class="cur strike">${esc(cur.longName)}</div>` : ''}
+        ${r.from ? `<div class="cur">${esc(r.from)}</div>` : ''}</td>
+      <td>${want ? `<input class="short ${r.shortManual ? 'manual' : ''}" data-act="short" data-id="${r.id}" value="${esc(want.short)}" maxlength="4" spellcheck="false">` : ''}
+        ${st && chg && cur && cur.shortName !== want?.short ? `<div class="cur strike">${esc(cur.shortName)}</div>` : ''}</td>
+      <td class="st">${want ? changedPill(chg, !!st) : ''}</td></tr>`;
+  }).join('');
+  const srcOpts = (sel) => {
+    const ids = [...Object.keys(p.inputs).map(Number), ...Object.keys(ATEM_NAMES).map(Number)];
+    return ids.map(id => `<option value="${id}" ${sel === id ? 'selected' : ''}>${esc(atemSrcName(p, st, id))}</option>`).join('');
+  };
+  const outs = p.outRows.map(r => {
+    if (r.how === 'fixed') {
+      return `<tr><td class="num">${esc(r.port)}</td><td class="st">${stPill(r.status)}</td><td>${esc(r.label)}${r.to ? `<div class="cur">→ ${esc(r.to)}</div>` : ''}</td>
+        <td colspan="2"><span class="pill fixed">Fixed output</span></td></tr>`;
+    }
+    const src = p.aux[r.bus], cur = st?.aux?.[r.bus];
+    const chg = src !== undefined && src !== cur;
+    const sel = `<select class="rsel ${r.how === 'manual' ? 'manual' : ''}" data-act="aux" data-bus="${r.bus}">
+      <option value="">${r.how === 'name' ? 'Auto · ' + esc(atemSrcName(p, st, r.src)) : 'Auto · name only'}</option>
+      <option value="skip" ${r.how === 'skip' ? 'selected' : ''}>Leave as it is</option>${srcOpts(r.how === 'manual' ? r.src : -1)}</select>`;
+    return `<tr class="${r.nc ? 'nc' : ''} ${st && chg ? 'changed' : ''}"><td class="num">AUX ${r.bus + 1}</td><td class="st">${stPill(r.status)}</td>
+      <td>${esc(r.label || '—')}${r.to ? `<div class="cur">→ ${esc(r.to)}</div>` : ''}</td>
+      <td>${sel}${st && cur !== undefined ? `<div class="cur ${chg ? 'strike' : ''}">now: ${esc(atemSrcName(p, st, cur))}</div>` : ''}</td>
+      <td class="st">${src !== undefined ? changedPill(chg, !!st) : '<span class="pill fixed">Name only</span>'}</td></tr>`;
+  }).join('');
+  return `<div class="split">
+    <div><div class="section-h">Inputs · ${p.inRows.length}</div><table><thead><tr><th>In</th><th>Sheet</th><th>Long name</th><th>Short</th><th></th></tr></thead><tbody>${ins}</tbody></table></div>
+    <div><div class="section-h">Outputs</div><table><thead><tr><th>Out</th><th>Sheet</th><th>Name</th><th>Aux source</th><th></th></tr></thead><tbody>${outs}</tbody></table>
+    <p class="hint">Aux names are sent as the ATEM output labels. An aux is only re-routed when its Route / Label matches an ATEM input name (or PGM, PVW, Clean Feed…), or when you pick a source.</p></div>
+  </div>`;
+}
+
+/* ---------- connecting & sending ---------- */
+async function toggleConn(tag) {
+  const b = controllable().find(x => x.tag === tag);
+  const L = S.live[tag] || (S.live[tag] = {});
+  if (L.connected) { await window.rb.disconnect(tag); return; }
+  const ip = (devCfg(tag).ip || S.analysis.ips[tag] || '').trim();
+  if (!ip) { log(`${tag}: enter an IP address first`, 'warn'); return; }
+  log(`Connecting to ${tag} at ${ip}…`);
+  try {
+    L.state = await window.rb.connect({ id: tag, type: typeOf(b), ip });
+    L.connected = true; L.err = false;
+    log(`${tag} connected${L.state?.model ? ' — ' + L.state.model : ''}`, 'ok');
+  } catch (e) { L.err = true; log(`${tag}: ${e.message}`, 'err'); }
+  renderAll();
+}
+
+function optsFor(type) {
+  const force = $('oForce').checked;
+  return type === 'videohub'
+    ? { inputs: $('oVhIn').checked, outputs: $('oVhOut').checked, routes: $('oVhRoute').checked, force }
+    : { names: $('oAtemNames').checked, auxNames: $('oAtemAuxN').checked, aux: $('oAtemAux').checked, force };
+}
+function summary(tags) {
+  return tags.map(tag => {
+    const c = changes(tag), p = S.plans[tag];
+    const items = p.type === 'videohub'
+      ? [`Input labels: ${c.inputs}`, `Output labels: ${c.outputs}`, `<b>Routes: ${c.routes}</b>`]
+      : [`Input names: ${c.names}`, `Aux names: ${c.auxNames}`, `<b>Aux routes: ${c.aux}</b>`];
+    return `<p><b>${esc(tag)}</b></p><ul>${items.map(i => `<li>${i}</li>`).join('')}</ul>`;
+  }).join('') + '<p class="hint">Routing changes go to air immediately. Unresolved routes are left as they are.</p>';
+}
+async function send(tags) {
+  tags = tags.filter(t => S.live[t]?.connected);
+  if (!tags.length) return;
+  await rebuildPlans();
+  if (!(await confirmBox(tags.length > 1 ? 'Take all' : 'Send', summary(tags)))) return;
+  // Routers first so downstream names line up with what's arriving
+  tags.sort((a, b) => (S.plans[a].type === 'videohub' ? 0 : 1) - (S.plans[b].type === 'videohub' ? 0 : 1));
+  for (const tag of tags) {
+    try {
+      const r = await window.rb.apply({ id: tag, plan: S.plans[tag], opts: optsFor(S.plans[tag].type) });
+      log(r.length ? `${tag}: sent ${r.join(', ')}` : `${tag}: already matches the sheet`, 'ok');
+    } catch (e) { log(`${tag}: ${e.message}`, 'err'); }
+  }
+}
+
+/* ---------- events ---------- */
+let rTimer;
+const soon = () => { clearTimeout(rTimer); rTimer = setTimeout(renderAll, 150); };
+window.rb.on('dev:update', ({ id, state }) => { const L = S.live[id] || (S.live[id] = {}); L.state = state; if (L.connected) soon(); });
+window.rb.on('dev:status', ({ id, connected }) => {
+  const L = S.live[id] || (S.live[id] = {});
+  if (L.connected && !connected) log(`${id} disconnected`, 'warn');
+  L.connected = connected; renderAll();
+});
+window.rb.on('log', l => log(l.msg, l.level));
+window.rb.on('file:changed', async wb => { await loadWorkbook(wb, S.sheet?.name); log('File changed on disk — preview refreshed', 'info'); });
+
+$('gsLoad').onclick = async () => {
+  const url = $('gsUrl').value.trim(); if (!url) return;
+  $('gsLoad').disabled = true; log('Downloading Google Sheet…');
+  try { await loadWorkbook(await window.rb.loadGsheet(url)); }
+  catch (e) { log('Google Sheet: ' + e.message, 'err'); }
+  $('gsLoad').disabled = false;
+};
+$('gsUrl').addEventListener('keydown', e => { if (e.key === 'Enter') $('gsLoad').click(); });
+$('btnOpen').onclick = async () => {
+  try { const wb = await window.rb.openFile(); if (wb) await loadWorkbook(wb); }
+  catch (e) { log('Could not open file: ' + e.message, 'err'); }
+};
+$('btnRefresh').onclick = () => refresh(false);
+function setAuto() {
+  clearInterval(S.autoTimer);
+  if ($('autoOn').checked) S.autoTimer = setInterval(() => refresh(true), (+$('autoSec').value || 30) * 1000);
+  saveSettings({ auto: { on: $('autoOn').checked, sec: +$('autoSec').value } });
+}
+$('autoOn').onchange = setAuto; $('autoSec').onchange = setAuto;
+$('sheetSel').onchange = e => selectSheet(e.target.value);
+
+$('devList').addEventListener('click', e => {
+  const card = e.target.closest('.devcard'); if (!card) return;
+  const tag = card.dataset.tag, act = e.target.dataset.act;
+  if (act === 'conn') return toggleConn(tag);
+  if (act === 'send') return send([tag]);
+  if (act === 'ip' || act === 'type') return;
+  S.tab = tag; renderAll();
+});
+$('devList').addEventListener('change', async e => {
+  const card = e.target.closest('.devcard'); if (!card) return;
+  const tag = card.dataset.tag;
+  if (e.target.dataset.act === 'ip') await setDevCfg(tag, { ip: e.target.value.trim() });
+  if (e.target.dataset.act === 'type') {
+    if (S.live[tag]?.connected) await window.rb.disconnect(tag);
+    await setDevCfg(tag, { type: e.target.value }); await rebuildPlans();
+  }
+});
+$('devList').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.act === 'ip') { e.target.blur(); toggleConn(e.target.closest('.devcard').dataset.tag); } });
+$('othersList').addEventListener('change', async e => {
+  const row = e.target.closest('.orow'); if (!row) return;
+  await setDevCfg(row.dataset.tag, { type: e.target.value }); S.tab = row.dataset.tag; await rebuildPlans();
+});
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { S.tab = b.dataset.tag; renderAll(); } };
+
+$('view').addEventListener('change', async e => {
+  const t = e.target, act = t.dataset.act, tag = S.tab;
+  if (act === 'route') await setOv(tag, o => { if (t.value === '') delete o.routes[t.dataset.out]; else o.routes[t.dataset.out] = t.value === 'skip' ? 'skip' : +t.value; });
+  else if (act === 'aux') await setOv(tag, o => { o.aux = o.aux || {}; if (t.value === '') delete o.aux[t.dataset.bus]; else o.aux[t.dataset.bus] = t.value === 'skip' ? 'skip' : +t.value; });
+  else if (act === 'short') await setOv(tag, o => { o.shorts = o.shorts || {}; const v = t.value.trim().toUpperCase(); if (v) o.shorts[t.dataset.id] = v; else delete o.shorts[t.dataset.id]; });
+  else return;
+  await rebuildPlans();
+});
+$('view').addEventListener('click', async e => {
+  const t = e.target;
+  if (t.dataset.act === 'suggest') { await setOv(S.tab, o => { o.routes[t.dataset.out] = +t.dataset.in; }); await rebuildPlans(); }
+  if (t.dataset.act === 'exportTxt') {
+    const text = await window.rb.vhText({ plan: S.plans[S.tab], id: S.tab });
+    const p = await window.rb.saveFile({ name: `${S.tab.replace(/[^\w]+/g, '_').replace(/^_|_$/g, '')}_labels.txt`, text });
+    if (p) log('Saved ' + p, 'ok');
+  }
+});
+
+['fVhIn', 'fVhOut', 'fAtem'].forEach(id => $(id).addEventListener('change', async () => { await saveSettings({ format: fmt() }); await rebuildPlans(); }));
+['oSkipNC'].forEach(id => $(id).addEventListener('change', rebuildPlans));
+['oForce', 'oVhIn', 'oVhOut', 'oVhRoute', 'oAtemNames', 'oAtemAuxN', 'oAtemAux'].forEach(id => $(id).addEventListener('change', renderAll));
+$('sendAll').onclick = () => send(controllable().map(b => b.tag));
+$('logClear').onclick = () => { $('log').innerHTML = ''; };
+document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'r') { e.preventDefault(); refresh(false); }
+  if (e.key === 'Escape' && !$('modal').hidden) $('mNo').click();
+});
+
+(async function init() {
+  S.settings = await window.rb.getSettings();
+  const st = S.settings, f = { ...DEFAULT_FORMAT, ...(st.format || {}) };
+  $('fVhIn').value = f.videohubIn; $('fVhOut').value = f.videohubOut; $('fAtem').value = f.atem;
+  if (st.lastGsheet) $('gsUrl').value = st.lastGsheet;
+  if (st.auto) { $('autoOn').checked = !!st.auto.on; $('autoSec').value = String(st.auto.sec || 30); }
+  log('RouteBridge ready.');
+  try {
+    if (st.lastSource === 'gsheet' && st.lastGsheet) { log('Pulling last Google Sheet…'); await loadWorkbook(await window.rb.loadGsheet(st.lastGsheet)); }
+    else if (st.lastFile) { const wb = await window.rb.openPath(st.lastFile); if (wb) await loadWorkbook(wb); }
+  } catch (e) { log('Could not reopen last sheet: ' + e.message, 'warn'); }
+  setAuto();
+})();
