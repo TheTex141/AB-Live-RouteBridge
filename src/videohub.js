@@ -3,6 +3,22 @@
 const net = require('net');
 const { EventEmitter } = require('events');
 
+function friendly(e, host, port) {
+  const mac = process.platform === 'darwin';
+  const map = {
+    EHOSTUNREACH: mac
+      ? `Can't reach ${host}. On a Mac this usually means RouteBridge isn't allowed on the local network: System Settings → Privacy & Security → Local Network → turn RouteBridge ON, then quit and reopen it.`
+      : `Can't reach ${host} — check the IP and that this computer is on the same network/VLAN.`,
+    ENETUNREACH: `No network route to ${host} — this computer isn't on that network (check Wi-Fi / Ethernet and the IP range).`,
+    ECONNREFUSED: `${host} refused the connection on port ${port} — that IP is up but isn't a Videohub (or the Videohub service is off).`,
+    ETIMEDOUT: `Timed out reaching ${host} — check the IP and cabling.`,
+    ENOTFOUND: `Can't resolve "${host}" — use the IP address.`
+  };
+  const err = new Error(map[e.code] || e.message);
+  err.code = e.code;
+  return err;
+}
+
 class Videohub extends EventEmitter {
   constructor() {
     super();
@@ -21,13 +37,13 @@ class Videohub extends EventEmitter {
       sock.setEncoding('utf8');
       let settled = false;
       const t = setTimeout(() => {
-        if (!settled) { settled = true; sock.destroy(); reject(new Error(`No reply from Videohub at ${host}:${port}`)); }
+        if (!settled) { settled = true; sock.destroy(); reject(new Error(`No reply from ${host}:${port} — check the IP, and that the Videohub is powered and on this network.`)); }
       }, timeout);
       sock.on('data', d => this._onData(d, () => {
         if (!settled) { settled = true; clearTimeout(t); this.connected = true; resolve(this.state); }
       }));
       sock.on('error', e => {
-        if (!settled) { settled = true; clearTimeout(t); reject(e); }
+        if (!settled) { settled = true; clearTimeout(t); reject(friendly(e, host, port)); return; }
         this.emit('error', e);
       });
       sock.on('close', () => {

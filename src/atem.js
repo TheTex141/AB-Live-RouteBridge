@@ -22,7 +22,12 @@ class AtemDriver extends EventEmitter {
     return new Promise((resolve, reject) => {
       let settled = false;
       const t = setTimeout(() => {
-        if (!settled) { settled = true; this.disconnect(); reject(new Error(`No reply from ATEM at ${host}`)); }
+        if (!settled) {
+          settled = true; this.disconnect();
+          reject(new Error(`No reply from ATEM at ${host}.` + (process.platform === 'darwin'
+            ? ' If the IP is right, check System Settings → Privacy & Security → Local Network → RouteBridge is ON.'
+            : ' Check the IP and that this computer is on the same network.')));
+        }
       }, timeout);
       atem.on('connected', () => {
         this.connected = true;

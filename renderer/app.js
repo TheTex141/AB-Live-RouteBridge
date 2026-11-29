@@ -287,14 +287,17 @@ async function toggleConn(tag) {
   const b = controllable().find(x => x.tag === tag);
   const L = S.live[tag] || (S.live[tag] = {});
   if (L.connected) { await window.rb.disconnect(tag); return; }
-  const ip = (devCfg(tag).ip || S.analysis.ips[tag] || '').trim();
+  // Read the IP straight from the box so an edit is used even before it's saved
+  const box = document.querySelector(`.devcard[data-tag="${CSS.escape(tag)}"] [data-act=ip]`);
+  const ip = ((box && box.value) || devCfg(tag).ip || S.analysis.ips[tag] || '').trim();
+  if (box && box.value.trim() !== (devCfg(tag).ip || '')) setDevCfg(tag, { ip: box.value.trim() });
   if (!ip) { log(`${tag}: enter an IP address first`, 'warn'); return; }
   log(`Connecting to ${tag} at ${ip}…`);
   try {
     L.state = await window.rb.connect({ id: tag, type: typeOf(b), ip });
     L.connected = true; L.err = false;
     log(`${tag} connected${L.state?.model ? ' — ' + L.state.model : ''}`, 'ok');
-  } catch (e) { L.err = true; log(`${tag}: ${e.message}`, 'err'); }
+  } catch (e) { L.err = true; log(`${tag}: ${String(e.message).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')}`, 'err'); }
   renderAll();
 }
 
@@ -378,7 +381,7 @@ $('devList').addEventListener('change', async e => {
     await setDevCfg(tag, { type: e.target.value }); await rebuildPlans();
   }
 });
-$('devList').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.act === 'ip') { e.target.blur(); toggleConn(e.target.closest('.devcard').dataset.tag); } });
+$('devList').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.act === 'ip') { toggleConn(e.target.closest('.devcard').dataset.tag); } });
 $('othersList').addEventListener('change', async e => {
   const row = e.target.closest('.orow'); if (!row) return;
   await setDevCfg(row.dataset.tag, { type: e.target.value }); S.tab = row.dataset.tag; await rebuildPlans();

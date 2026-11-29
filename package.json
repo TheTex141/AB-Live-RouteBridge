@@ -1,7 +1,7 @@
 {
   "name": "ablive-routebridge",
   "productName": "AB LIVE RouteBridge",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Push routing and labels from a spreadsheet or Google Sheet to Blackmagic Videohub and ATEM",
   "author": "AB LIVE",
   "main": "main.js",
@@ -50,7 +50,14 @@
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
       "mergeASARs": false,
-      "x64ArchFiles": "**/*.node"
+      "x64ArchFiles": "**/*.node",
+      "extendInfo": {
+        "NSLocalNetworkUsageDescription": "RouteBridge connects to Blackmagic Videohub and ATEM devices on your local network to set labels and routing.",
+        "NSBonjourServices": [
+          "_blackmagic._tcp",
+          "_switcher_ctrl._udp"
+        ]
+      }
     },
     "win": {
       "target": [
