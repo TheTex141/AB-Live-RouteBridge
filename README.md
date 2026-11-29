@@ -24,6 +24,9 @@ This app reads your master document's **Video I/O** tab exactly as you've laid i
 - **Status column** (Done / Connected / N/C) is ignored; every row is sent.
 - **Ignored values:** `[ BLOCKED ]`, `x` and `-` count as an empty label.
 
+## Reset labels
+**Reset** (on the Videohub card) or **Reset labels** (above its tables) sets every input and/or output label to just its number, e.g. `01 |` … `40 |`. It uses the label format below and doesn't change routing.
+
 ## Label format
 The default for Videohub labels is `{NN} | {label}`, which gives `01 | ATEM MVW 1`. ATEM names default to just `{label}`, because they're limited to 20 characters. You can change both under **Label format**:
 

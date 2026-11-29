@@ -25,9 +25,9 @@ function log(msg, level = 'info') {
   el.innerHTML = `<time>${new Date().toLocaleTimeString()}</time>${esc(msg)}`;
   $('log').appendChild(el); $('log').scrollTop = 1e9;
 }
-function confirmBox(title, html) {
+function confirmBox(title, html, yes = 'Send') {
   return new Promise(res => {
-    $('mTitle').textContent = title; $('mBody').innerHTML = html; $('modal').hidden = false;
+    $('mTitle').textContent = title; $('mBody').innerHTML = html; $('mYes').textContent = yes; $('modal').hidden = false;
     const done = v => { $('modal').hidden = true; $('mYes').onclick = $('mNo').onclick = null; res(v); };
     $('mYes').onclick = () => done(true); $('mNo').onclick = () => done(false);
   });
@@ -143,7 +143,8 @@ function renderDevices() {
         <select data-act="type" title="Device type"><option value="videohub" ${typeOf(b) === 'videohub' ? 'selected' : ''}>Videohub</option><option value="atem" ${typeOf(b) === 'atem' ? 'selected' : ''}>ATEM</option><option value="ignore">Ignore</option></select></div>
       <div class="row"><input data-act="ip" value="${esc(ip)}" placeholder="IP address" spellcheck="false">
         <button class="btn sm ${L.connected ? '' : 'primary'}" data-act="conn">${L.connected ? 'Disconnect' : 'Connect'}</button></div>
-      <div class="row"><button class="btn sm primary" data-act="send" ${L.connected ? '' : 'disabled'} style="flex:1">Send to ${esc(b.name.split('|').pop().trim())}</button></div>
+      <div class="row"><button class="btn sm primary" data-act="send" ${L.connected ? '' : 'disabled'} style="flex:1">Send to ${esc(b.name.split('|').pop().trim())}</button>
+        ${typeOf(b) === 'videohub' ? `<button class="btn sm" data-act="reset" ${L.connected ? '' : 'disabled'} title="Set every label to just its number">Reset</button>` : ''}</div>
     </div>`;
   }).join('') : '<p class="hint">No Videohub or ATEM blocks detected in this tab. Set a block\'s type under "Other blocks".</p>';
   $('othersWrap').hidden = !others.length;
@@ -179,7 +180,7 @@ function renderView() {
   const dev = b.name.includes('|') ? b.name.split('|').slice(1).join('|').trim() : b.name;
   const head = `<div class="blockhead"><div class="lower-third"><span class="bar"></span><span class="name">${esc(dev)}</span>
       <span class="role"><span class="dot ${L.connected ? 'on' : ''}"></span>${esc([area, b.model, L.connected ? 'Connected' : 'Offline'].filter(Boolean).join(' · '))}</span></div>
-    <div class="acts">${p.type === 'videohub' ? '<button class="btn xs" data-act="exportTxt">Export labels .txt</button>' : ''}</div></div>` +
+    <div class="acts">${p.type === 'videohub' ? `<button class="btn xs" data-act="reset" ${L.connected ? '' : 'disabled'}>Reset labels</button><button class="btn xs" data-act="exportTxt">Export labels .txt</button>` : ''}</div></div>` +
     (p.warnings.length ? `<ul class="warnlist">${p.warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : '');
   view.innerHTML = head + (p.type === 'videohub' ? vhView(b, p, L) : atemView(b, p, L));
   view.scrollTop = scroll;
@@ -311,6 +312,30 @@ function summary(tags) {
     return `<p><b>${esc(tag)}</b></p><ul>${items.map(i => `<li>${i}</li>`).join('')}</ul>`;
   }).join('') + '<p class="hint">Routing changes go to air immediately. Unresolved routes are left as they are.</p>';
 }
+function numberOnly(pattern, n) {
+  return pattern.replace(/\{NNN\}/g, String(n).padStart(3, '0')).replace(/\{NN\}/g, String(n).padStart(2, '0'))
+    .replace(/\{N\}/g, String(n)).replace(/\{label\}/gi, '').replace(/\s+$/, '');
+}
+async function resetLabels(tag) {
+  const L = S.live[tag];
+  if (!L?.connected) return;
+  const st = L.state || {};
+  const nIn = st.inputs || 40, nOut = st.outputs || 40;
+  const ok = await confirmBox('Reset labels', `<p><b>${esc(tag)}</b></p>
+    <p>Sets every label to just its number — <span class="mono">${esc(numberOnly($('fVhIn').value, 1))}</span>, <span class="mono">${esc(numberOnly($('fVhIn').value, 2))}</span> … <span class="mono">${esc(numberOnly($('fVhIn').value, nIn))}</span>. Routing is not touched.</p>
+    <label class="chk"><input type="checkbox" id="rIn" checked> All ${nIn} input labels</label>
+    <label class="chk"><input type="checkbox" id="rOut" checked> All ${nOut} output labels</label>`, 'Reset');
+  if (!ok) return;
+  const doIn = $('rIn').checked, doOut = $('rOut').checked;
+  const plan = { type: 'videohub', inputs: {}, outputs: {}, routes: {} };
+  if (doIn) for (let i = 1; i <= nIn; i++) plan.inputs[i - 1] = numberOnly($('fVhIn').value, i);
+  if (doOut) for (let o = 1; o <= nOut; o++) plan.outputs[o - 1] = numberOnly($('fVhOut').value, o);
+  try {
+    const r = await window.rb.apply({ id: tag, plan, opts: { inputs: doIn, outputs: doOut, routes: false, force: true } });
+    log(`${tag}: labels reset — ${r.join(', ') || 'nothing to send'}`, 'ok');
+  } catch (e) { log(`${tag}: ${String(e.message).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')}`, 'err'); }
+}
+
 async function send(tags) {
   tags = tags.filter(t => S.live[t]?.connected);
   if (!tags.length) return;
@@ -364,6 +389,7 @@ $('devList').addEventListener('click', e => {
   const tag = card.dataset.tag, act = e.target.dataset.act;
   if (act === 'conn') return toggleConn(tag);
   if (act === 'send') return send([tag]);
+  if (act === 'reset') return resetLabels(tag);
   if (act === 'ip' || act === 'type') return;
   S.tab = tag; renderAll();
 });
@@ -394,6 +420,7 @@ $('view').addEventListener('change', async e => {
 $('view').addEventListener('click', async e => {
   const t = e.target;
   if (t.dataset.act === 'suggest') { await setOv(S.tab, o => { o.routes[t.dataset.out] = +t.dataset.in; }); await rebuildPlans(); }
+  if (t.dataset.act === 'reset') return resetLabels(S.tab);
   if (t.dataset.act === 'exportTxt') {
     const text = await window.rb.vhText({ plan: S.plans[S.tab], id: S.tab });
     const p = await window.rb.saveFile({ name: `${S.tab.replace(/[^\w]+/g, '_').replace(/^_|_$/g, '')}_labels.txt`, text });
