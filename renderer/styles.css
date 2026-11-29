@@ -199,3 +199,43 @@ td .cur { max-width: 230px; }
 @media (max-width: 1400px) { .wm-tag { display: none; } }
 .pills { display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
 .pills:empty { display: none; }
+
+/* ---- responsive device cards & layout (v1.3.1) ---- */
+main { grid-template-columns: clamp(300px, 24vw, 360px) minmax(0, 1fr); }
+.devcard { overflow: hidden; }
+.devhead { align-items: flex-start; }
+.devhead .dot { margin-top: 6px; }
+.devhead .tag { overflow-wrap: normal; word-break: normal; font-size: 16px; }
+.devcard > .chg { margin: 0 0 4px 16px; }
+.devcard .sub { gap: 8px; }
+.devcard .sub .model { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.devcard .sub select { flex: none; }
+.devcard .ipbox { width: 100%; margin-bottom: 8px; }
+.devbtns { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.devbtns.three { grid-template-columns: 1fr 1fr; }
+.devbtns .btn { min-width: 0; width: 100%; padding-left: 6px; padding-right: 6px; letter-spacing: .1em; }
+.devbtns .send { grid-column: 1 / -1; }
+.devcard .row [data-act=conn] { min-width: 0; }
+.blockhead .lower-third { max-width: 100%; min-width: 0; }
+.lower-third .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lower-third .role { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.blockhead .acts { flex-wrap: wrap; justify-content: flex-end; }
+/* header shrinks gracefully */
+.top { gap: 14px; }
+.file { min-width: 0; flex-wrap: nowrap; }
+.sheetpick select { min-width: 140px; }
+@media (max-width: 1400px) { .appname span, .wm-tag { display: none; } .gsheet input { width: 180px; } .fileinfo { display: none; } }
+@media (max-width: 1250px) { .appname { display: none; } .gsheet input { width: 150px; } .sheetpick select { min-width: 120px; } }
+/* tables: two columns side by side when wide, stacked when narrow */
+.split { grid-template-columns: minmax(300px, 5fr) minmax(0, 7fr); }
+@media (max-width: 1200px) { .split { grid-template-columns: minmax(0, 1fr); } }
+.split table { table-layout: fixed; }
+.split th:first-child { width: 52px; }
+.split th:empty { width: 96px; }
+.split th.arrowh { width: 22px; }
+.split td { overflow: hidden; }
+.split td select.rsel { width: 100%; max-width: 100%; }
+.split td .cur { max-width: 100%; }
+.split td:nth-child(2) { overflow-wrap: anywhere; }
+td.num { white-space: nowrap; }
+.split th:first-child { width: 60px; }

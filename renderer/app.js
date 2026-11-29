@@ -137,14 +137,16 @@ function renderDevices() {
     const ip = cfg.ip || S.analysis.ips[b.tag] || '';
     const c = changes(b.tag), n = total(c);
     return `<div class="devcard ${S.tab === b.tag ? 'sel' : ''}" data-tag="${esc(b.tag)}">
-      <div class="devhead"><span class="dot ${L.connected ? 'on' : L.err ? 'err' : ''}"></span><span class="tag">${esc(b.name)}</span>
-        <span class="chg ${n ? '' : 'zero'}">${L.connected ? (n ? n + ' to send' : 'in sync') : ''}</span></div>
-      <div class="sub">${esc(b.model || '')}
+      <div class="devhead"><span class="dot ${L.connected ? 'on' : L.err ? 'err' : ''}"></span><span class="tag">${esc(b.name)}</span></div>
+      ${L.connected ? `<div class="chg ${n ? '' : 'zero'}">${n ? n + ' changes to send' : 'In sync with the sheet'}</div>` : ''}
+      <div class="sub"><span class="model" title="${esc(b.model || '')}">${esc(b.model || '')}</span>
         <select data-act="type" title="Device type"><option value="videohub" ${typeOf(b) === 'videohub' ? 'selected' : ''}>Videohub</option><option value="atem" ${typeOf(b) === 'atem' ? 'selected' : ''}>ATEM</option><option value="ignore">Ignore</option></select></div>
-      <div class="row"><input data-act="ip" value="${esc(ip)}" placeholder="IP address" spellcheck="false">
-        <button class="btn sm ${L.connected ? '' : 'primary'}" data-act="conn">${L.connected ? 'Disconnect' : 'Connect'}</button></div>
-      <div class="row"><button class="btn sm primary" data-act="send" ${L.connected ? '' : 'disabled'} style="flex:1">Send to ${esc(b.name.split('|').pop().trim())}</button>
-        ${typeOf(b) === 'videohub' ? `<button class="btn sm" data-act="reset" ${L.connected ? '' : 'disabled'} title="Set every label to just its number">Reset</button>` : ''}</div>
+      <input class="ipbox" data-act="ip" value="${esc(ip)}" placeholder="IP address" spellcheck="false">
+      <div class="devbtns ${typeOf(b) === 'videohub' ? 'three' : ''}">
+        <button class="btn sm ${L.connected ? '' : 'primary'}" data-act="conn">${L.connected ? 'Disconnect' : 'Connect'}</button>
+        ${typeOf(b) === 'videohub' ? `<button class="btn sm" data-act="reset" ${L.connected ? '' : 'disabled'} title="Set every label to just its number">Reset</button>` : ''}
+        <button class="btn sm primary send" data-act="send" ${L.connected ? '' : 'disabled'} title="Send to ${esc(b.name)}">Send</button>
+      </div>
     </div>`;
   }).join('') : '<p class="hint">No Videohub or ATEM blocks detected in this tab. Set a block\'s type under "Other blocks".</p>';
   $('othersWrap').hidden = !others.length;
@@ -232,7 +234,7 @@ function vhView(b, p, L) {
   }).join('');
   return `<div class="split">
     <div><div class="section-h">Inputs · ${p.inRows.length}</div><table><thead><tr><th>In</th><th>Label sent</th><th></th></tr></thead><tbody>${ins}</tbody></table></div>
-    <div><div class="section-h">Outputs · ${p.outRows.length}</div><table><thead><tr><th>Out</th><th>Label sent</th><th></th><th>Source</th></tr></thead><tbody>${outs}</tbody></table></div>
+    <div><div class="section-h">Outputs · ${p.outRows.length}</div><table><thead><tr><th>Out</th><th>Label sent</th><th class="arrowh"></th><th>Source</th></tr></thead><tbody>${outs}</tbody></table></div>
   </div>`;
 }
 
@@ -259,7 +261,7 @@ function atemView(b, p, L) {
   const outs = p.outRows.map(r => {
     if (r.how === 'fixed') {
       return `<tr><td class="num">${esc(r.port)}</td><td>${esc(r.label)}${r.to ? `<div class="cur">→ ${esc(r.to)}</div>` : ''}</td>
-        <td colspan="2"><span class="pill fixed">Fixed output</span></td></tr>`;
+        <td><span class="pill fixed">Fixed output</span></td></tr>`;
     }
     const src = p.aux[r.bus], cur = st?.aux?.[r.bus];
     const chg = src !== undefined && src !== cur;
@@ -268,12 +270,12 @@ function atemView(b, p, L) {
       <option value="skip" ${r.how === 'skip' ? 'selected' : ''}>Leave as it is</option>${srcOpts(r.how === 'manual' ? r.src : -1)}</select>`;
     return `<tr class="${st && chg ? 'changed' : ''}"><td class="num">AUX ${r.bus + 1}</td>
       <td>${esc(r.label || '—')}${r.to ? `<div class="cur">→ ${esc(r.to)}</div>` : ''}</td>
-      <td>${sel}${st && cur !== undefined ? `<div class="cur ${chg ? 'strike' : ''}">now: ${esc(atemSrcName(p, st, cur))}</div>` : ''}</td>
-      <td class="st">${src !== undefined ? changedPill(chg, !!st) : '<span class="pill fixed">Name only</span>'}</td></tr>`;
+      <td>${sel}${st && cur !== undefined ? `<div class="cur ${chg ? 'strike' : ''}">now: ${esc(atemSrcName(p, st, cur))}</div>` : ''}
+        <div class="pills">${src !== undefined ? changedPill(chg, !!st) : '<span class="pill fixed">Name only</span>'}</div></td></tr>`;
   }).join('');
   return `<div class="split">
     <div><div class="section-h">Inputs · ${p.inRows.length}</div><table><thead><tr><th>In</th><th>Long name</th><th>Short</th><th></th></tr></thead><tbody>${ins}</tbody></table></div>
-    <div><div class="section-h">Outputs</div><table><thead><tr><th>Out</th><th>Name</th><th>Aux source</th><th></th></tr></thead><tbody>${outs}</tbody></table>
+    <div><div class="section-h">Outputs</div><table><thead><tr><th>Out</th><th>Name</th><th>Aux source</th></tr></thead><tbody>${outs}</tbody></table>
     <p class="hint">Aux names are sent as the ATEM output labels. An aux is only re-routed when its Route / Label matches an ATEM input name (or PGM, PVW, Clean Feed…), or when you pick a source.</p></div>
   </div>`;
 }
