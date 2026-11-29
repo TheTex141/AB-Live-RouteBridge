@@ -80,6 +80,7 @@ ipcMain.handle('doc:vhText', (e, { plan, id }) => {
   return doc.videohubLabelText(plan, st, (st && st.inputs) || 40);
 });
 
+ipcMain.handle('app:version', () => app.getVersion());
 ipcMain.handle('settings:get', () => loadSettings());
 ipcMain.handle('settings:set', (e, patch) => { const s = { ...loadSettings(), ...patch }; saveSettings(s); return s; });
 

@@ -415,6 +415,7 @@ document.addEventListener('keydown', e => {
 
 (async function init() {
   S.settings = await window.rb.getSettings();
+  try { $('appVer').textContent = 'v' + await window.rb.version(); } catch {}
   const st = S.settings, f = { ...DEFAULT_FORMAT, ...(st.format || {}) };
   $('fVhIn').value = f.videohubIn; $('fVhOut').value = f.videohubOut; $('fAtem').value = f.atem;
   if (st.lastGsheet) $('gsUrl').value = st.lastGsheet;

@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('rb', {
   analyze: invoke('doc:analyze'),
   plan: invoke('doc:plan'),
   vhText: invoke('doc:vhText'),
+  version: invoke('app:version'),
   getSettings: invoke('settings:get'),
   setSettings: invoke('settings:set'),
   connect: invoke('dev:connect'),

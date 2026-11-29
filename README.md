@@ -38,14 +38,14 @@ The default for Videohub labels is `{NN} | {label}`, which gives `01 | ATEM MVW 
 npm install
 npm start          # dev
 npm test           # parser + mock Videohub (pass a master-doc export path to test your own)
-npm run dist:mac   # .dmg (Apple Silicon + Intel) on a Mac
+npm run dist:mac   # universal .dmg on a Mac
 npm run dist:win   # installer + portable .exe on Windows
 ```
 **Downloads:** the latest installers are on the [Releases page](https://github.com/TheTex141/AB-Live-RouteBridge/releases/latest). Every push to `main` builds both platforms, and when the version in `package.json` goes up, a new release is published automatically.
 
 | Platform | File | Runs on |
 |---|---|---|
-| macOS | `…-mac-arm64.dmg` / `…-mac-x64.dmg` | Apple Silicon (M1–M4) / Intel Macs |
+| macOS | `…-mac-universal.dmg` | Every Mac: Apple Silicon (native) and Intel |
 | Windows | `…-win-x64.exe` (installer) or `…-win-portable.exe` | Windows 10/11, 64-bit |
 
 Until the builds are signed (see [SIGNING.md](SIGNING.md)), you'll get a warning the first time:

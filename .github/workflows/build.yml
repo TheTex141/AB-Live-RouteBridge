@@ -1,5 +1,5 @@
 name: Build RouteBridge
-# Builds macOS .dmg files (Apple Silicon + Intel) and the Windows installer + portable .exe.
+# Builds a universal macOS .dmg (Apple Silicon + Intel in one) and the Windows installer + portable .exe.
 # Every push to main builds. If package.json has a version with no release yet,
 # the installers are published as a GitHub Release tagged v<version>.
 on:
@@ -88,8 +88,7 @@ jobs:
             ## Download
             | Platform | File |
             |---|---|
-            | Mac — Apple Silicon (M1–M4) | `…-mac-arm64.dmg` |
-            | Mac — Intel | `…-mac-x64.dmg` |
+            | Mac — any (Apple Silicon or Intel) | `…-mac-universal.dmg` |
             | Windows — installer | `…-win-x64.exe` |
             | Windows — portable (no install) | `…-win-portable.exe` |
 
