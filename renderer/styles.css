@@ -29,7 +29,7 @@ h2, h3 { font-family: var(--display); color: var(--text); margin: 0; letter-spac
 .brand { display: flex; align-items: center; gap: 16px; }
 .wordmark { display: flex; flex-direction: column; gap: 3px; }
 .wm-top { display: flex; align-items: center; gap: 6px; font: 800 26px/1 var(--display); letter-spacing: .02em; color: var(--text); }
-.wm-live { display: block; padding: 3px 7px 2px; border-radius: 3px; background: var(--accent); color: #fff; font-style: italic; font-size: 19px; line-height: 1; }
+.wm-live { display: block; border-radius: 3px; background: var(--accent); color: #fff; font-style: italic; font-size: 19px; line-height: 1; letter-spacing: .03em; padding: .1em .49em .2em .33em; /* optically centred in the box */ }
 .wm-tag { font: 600 10px var(--display); letter-spacing: .22em; text-transform: uppercase; color: var(--muted); }
 .appname { display: flex; flex-direction: column; gap: 2px; padding-left: 16px; border-left: 1px solid var(--line2); }
 .appname b { font: 800 22px/1 var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--text); }
