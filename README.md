@@ -1,5 +1,7 @@
 # AB LIVE RouteBridge
 
+> 🌐 **ablive.tech/software/routebridge** · [Product page](https://ablive.tech/software/routebridge/) · part of [AB LIVE Software](https://ablive.tech/software/) by [Alex Bloch](https://ablive.tech/)
+
 This app reads your master document's **Video I/O** tab exactly as you've laid it out. It then pushes labels and routing to Blackmagic **Videohubs** and **ATEMs**, on macOS and Windows.
 
 ## Using it
