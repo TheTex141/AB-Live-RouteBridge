@@ -353,60 +353,37 @@ async function send(tags) {
   }
 }
 
-/* ---------- updates ---------- */
-const U = { info: null };
-function mb(n) { return (n / 1048576).toFixed(1) + ' MB'; }
+/* ---------- updates (automatic: see src/autoupdate.js) ---------- */
+let U = { state: 'idle' }, hideUpd = '', loggedUpd = '';
 function shortNotes(md) {
   return String(md || '').replace(/\r/g, '').split('\n').map(l => l.replace(/^[#>*\-\s|]+/, '').trim())
     .filter(l => l && !/^(download|platform|---|mac|windows|if this build|\*\*)/i.test(l)).slice(0, 3).join(' · ');
 }
-async function checkUpdates(manual) {
-  $('updStatus').textContent = 'Checking…'; $('updCheck').disabled = true;
-  try {
-    const i = U.info = await window.rb.checkUpdate();
-    $('updLatest').textContent = 'v' + i.latest;
-    $('updGo').hidden = !i.newer;
-    $('updStatus').textContent = i.newer ? `v${i.latest} is available${i.asset ? ' (' + mb(i.asset.size) + ')' : ''}.` : `You're on the latest version. Checked ${new Date().toLocaleTimeString()}.`;
-    if (i.newer) {
-      $('tVer').textContent = 'v' + i.latest; $('tNotes').textContent = shortNotes(i.notes) || 'A new version is ready to install.';
-      $('updToast').hidden = false;
-      log(`Update available: v${i.latest} (you have v${i.current})`, 'warn');
-    } else if (manual) log('RouteBridge is up to date', 'ok');
-  } catch (e) {
-    $('updStatus').textContent = 'Could not check: ' + String(e.message).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
-  }
-  $('updCheck').disabled = false;
+function drawUpdate(u) {
+  if (u) U = u; const auto = $('updAuto').checked, v = 'v' + U.version;
+  $('updLatest').textContent = U.version ? v : '—';
+  $('updStatus').textContent = { idle: 'Not checked yet.', checking: 'Checking…', latest: `You're on the latest version. Checked ${new Date(U.checkedAt || Date.now()).toLocaleTimeString()}.`,
+    downloading: `Downloading ${v}, ${U.pct || 0}%`, ready: `${v} is ready. ${auto ? 'It installs when you close the app, or you can restart now.' : 'Restart to install it.'}`, manual: `${v} is available. ${U.why}`, error: U.error }[U.state];
+  $('updCheck').disabled = ['checking', 'downloading'].includes(U.state);
+  const act = U.state === 'ready' ? 'Restart now' : U.state === 'manual' ? 'Open download page' : '';
+  $('updGo').hidden = !act; $('updGo').textContent = $('tGo').textContent = act || 'Restart now';
+  const show = !!act && hideUpd !== U.version; $('updToast').hidden = !show;
+  if (!show) return;
+  $('tVer').textContent = v; $('tNotes').textContent = shortNotes(U.notes);
+  $('tProg').textContent = U.state === 'manual' ? U.why : auto ? 'Installs when you close the app.' : 'Restart to install it.';
+  if (loggedUpd !== U.version) { loggedUpd = U.version; log(`Update ${v} is ${U.state === 'ready' ? 'ready to install' : 'available'}`, 'ok'); }
 }
 async function installUpdate() {
-  const i = U.info; if (!i?.newer) return;
-  const connected = Object.values(S.live).some(l => l.connected);
-  if (!(await confirmBox('Update RouteBridge', `<p>Download <b>v${esc(i.latest)}</b>${i.asset ? ' (' + mb(i.asset.size) + ')' : ''}, install it and restart the app.</p>
-    ${connected ? '<p class="hint">Connected devices will be disconnected. Nothing on them changes.</p>' : ''}
-    ${i.flavour === 'mac' ? '<p class="hint">macOS may ask again to allow RouteBridge on the local network — click Allow.</p>' : ''}`, 'Update & restart'))) return;
-  $('updToast').hidden = false; $('tGo').disabled = $('updGo').disabled = true;
-  $('tBarWrap').hidden = $('tProg').hidden = false; $('tProg').textContent = 'Starting download…';
-  log(`Downloading v${i.latest}…`);
-  try {
-    const r = await window.rb.installUpdate();
-    if (r.mode === 'restart') { $('tProg').textContent = 'Installing — RouteBridge will reopen in a moment…'; log('Installing update — restarting…', 'ok'); }
-    else { $('tProg').textContent = r.reason || 'Downloaded — finish installing from the window that opened.'; log('Update downloaded — opened it for you to install', 'warn'); }
-  } catch (e) {
-    const m = String(e.message).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
-    $('tProg').textContent = 'Update failed: ' + m; log('Update failed: ' + m, 'err');
-    $('tGo').disabled = $('updGo').disabled = false;
-  }
+  if (U.state === 'manual') return window.rb.openUrl(U.url);
+  if (Object.values(S.live).some(l => l.connected) && !(await confirmBox('Update RouteBridge', '<p>Restart now to install the update?</p><p class="hint">Connected devices will be disconnected. Nothing on them changes.</p>', 'Restart now'))) return;
+  try { await window.rb.installUpdate(); } catch (e) { const m = String(e.message).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''); $('tProg').textContent = m; log(m, 'warn'); }
 }
-window.rb.on('upd:progress', ({ got, total }) => {
-  const pct = total ? Math.round(got / total * 100) : 0;
-  $('tBar').style.width = pct + '%';
-  $('tProg').textContent = total ? `${mb(got)} of ${mb(total)} · ${pct}%` : mb(got);
-});
-$('updCheck').onclick = () => checkUpdates(true);
-$('updGo').onclick = installUpdate;
-$('tGo').onclick = installUpdate;
-$('tLater').onclick = () => { $('updToast').hidden = true; };
-$('tNotesBtn').onclick = () => U.info && window.rb.openUrl(U.info.url);
-$('updAuto').onchange = () => saveSettings({ autoUpdateCheck: $('updAuto').checked });
+window.rb.on('upd:state', drawUpdate);
+$('updCheck').onclick = () => window.rb.checkUpdate();
+$('updGo').onclick = $('tGo').onclick = installUpdate;
+$('tLater').onclick = () => { hideUpd = U.version; drawUpdate(); };
+$('tNotesBtn').onclick = () => U.url && window.rb.openUrl(U.url);
+$('updAuto').onchange = async () => { await saveSettings({ autoUpdateCheck: $('updAuto').checked }); drawUpdate(); if ($('updAuto').checked) window.rb.checkUpdate(); };
 
 /* ---------- events ---------- */
 let rTimer;
@@ -498,7 +475,7 @@ document.addEventListener('keydown', e => {
   S.settings = await window.rb.getSettings();
   try { const v = 'v' + await window.rb.version(); $('appVer').textContent = v; $('updCur').textContent = v; } catch {}
   $('updAuto').checked = S.settings.autoUpdateCheck !== false;
-  if ($('updAuto').checked) setTimeout(() => checkUpdates(false), 3000);
+  drawUpdate(await window.rb.updateState());
   const st = S.settings, f = { ...DEFAULT_FORMAT, ...(st.format || {}) };
   $('fVhIn').value = f.videohubIn; $('fVhOut').value = f.videohubOut; $('fAtem').value = f.atem; $('fEmpty').checked = f.emptyNumbers !== false;
   if (st.lastGsheet) $('gsUrl').value = st.lastGsheet;

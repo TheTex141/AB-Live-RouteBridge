@@ -27,10 +27,10 @@ This app reads your master document's **Video I/O** tab exactly as you've laid i
 - **Ignored values:** `[ BLOCKED ]`, `x` and `-` count as an empty label.
 
 ## Updates
-RouteBridge checks GitHub Releases when it starts (turn this off under **Updates** in the sidebar), and you can also press **Check for updates** at any time. When a newer version exists, a pop-up offers **Update & restart**. The app then downloads the right file for your machine, installs it and reopens.
+RouteBridge updates itself. It checks GitHub Releases when it starts and every 4 hours, downloads a new version in the background, checks the file is intact, and installs it **when you close the app**, or straight away with **Restart now**. It never restarts on its own. Turn this off with **Update automatically** under **Updates** in the sidebar, or press **Check for updates** at any time.
 - **Mac:** it replaces the app in its folder (it must be in Applications or another folder you can write to). Because the app downloads the file itself, there's no "Open Anyway" step. macOS may ask once to allow local network access again.
-- **Windows installer:** it installs silently and relaunches.
-- **Windows portable:** it replaces the .exe and relaunches.
+- **Windows installer:** it installs silently.
+- **Windows portable:** it replaces the .exe.
 
 ## Reset labels
 **Reset** (on the Videohub card) or **Reset labels** (above its tables) sets every input and/or output label to just its number, e.g. `01 |` … `40 |`. It uses the label format below and doesn't change routing.

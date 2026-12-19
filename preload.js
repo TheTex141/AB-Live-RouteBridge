@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('rb', {
   vhText: invoke('doc:vhText'),
   version: invoke('app:version'),
   checkUpdate: invoke('upd:check'),
+  updateState: invoke('upd:state'),
   installUpdate: invoke('upd:install'),
   openUrl: invoke('open:url'),
   getSettings: invoke('settings:get'),
