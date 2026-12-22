@@ -29,7 +29,7 @@
       <div class="val" id="fileName">Nothing loaded</div>
     </div>
     <div class="sheetpick">
-      <div class="lbl">Tab</div>
+      <div class="lbl">Layout</div>
       <select id="sheetSel" disabled><option>—</option></select>
     </div>
   </div>
@@ -38,8 +38,9 @@
 <main>
   <aside class="side">
     <section class="card">
-      <h3>Devices in this tab</h3>
+      <h3>Devices in this layout</h3>
       <div id="devList"><p class="hint">Load your master document — every <span class="mono">[ AREA | Device ]</span> block that's a Videohub or ATEM shows up here.</p></div>
+      <button class="btn sm" id="btnRead" disabled style="width:100%;margin-bottom:8px">How the sheet was read</button>
       <details class="others" id="othersWrap" hidden>
         <summary>Other blocks (<span id="othersN">0</span>)</summary>
         <div id="othersList"></div>
@@ -109,6 +110,15 @@
   <p class="hint" id="tNotes"></p>
   <p class="hint" id="tProg"></p>
   <div class="tbtns"><button class="btn sm primary" id="tGo">Restart now</button><button class="btn sm" id="tNotesBtn">Release notes</button><button class="btn sm" id="tLater">Later</button></div>
+</div>
+
+<div class="modal" id="readModal" hidden>
+  <div class="mbox wide">
+    <h3>How the sheet was read</h3>
+    <p class="hint" style="margin-top:0">RouteBridge found these tables. If a column is read wrong, change what it means, and the preview updates straight away. Your changes are saved for this spreadsheet.</p>
+    <div id="readBody"></div>
+    <div class="mbtns"><button class="btn" id="readResetAll">Reset all to automatic</button><button class="btn primary" id="readClose">Done</button></div>
+  </div>
 </div>
 
 <div class="modal" id="modal" hidden>

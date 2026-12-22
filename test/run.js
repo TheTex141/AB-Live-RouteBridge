@@ -30,6 +30,41 @@ assert.strictEqual(up.pickAsset(assets, 'win-portable').name, assets[2].name);
 assert.strictEqual(up.flavour('win32', { PORTABLE_EXECUTABLE_FILE: 'C:\\x.exe' }), 'win-portable');
 assert.strictEqual(up.flavour('win32', {}), 'win');
 
+// Other spreadsheet layouts (test/fixtures)
+{
+  const F = n => doc.analyze(readWorkbook(require('path').join(__dirname, 'fixtures', n + '.xlsx')));
+  const only = a => a.sheets.flatMap(L => L.blocks).filter(b => b.type !== 'ignore');
+  let a = F('split_tabs'), d = only(a);
+  assert.strictEqual(d.length, 1, 'split tabs → one device');
+  let p = doc.buildPlan(d[0], 'videohub', {});
+  assert.strictEqual(p.inputs[3], '04 | Replay A');
+  assert.strictEqual(p.outputs[2], '03 | Monitor Wall');
+  assert.strictEqual(p.routes[2], 3, 'route by name');
+  assert.strictEqual(p.routes[3], 2, 'route by number');
+  a = F('router_table'); d = only(a);
+  assert.strictEqual(d.length, 1, 'router + sources tab → one device');
+  p = doc.buildPlan(d[0], 'videohub', {});
+  assert.strictEqual(p.inputs[4], '05 | Studio Cam');
+  assert.strictEqual(p.outputs[0], '01 | Vision Mixer 1');
+  assert.deepStrictEqual(p.routes, { 0: 4, 1: 5, 2: 11 });
+  a = F('flat'); d = only(a);
+  assert.deepStrictEqual(d.map(b => b.type).sort(), ['atem', 'videohub']);
+  const at = doc.buildPlan(d.find(b => b.type === 'atem'), 'atem', {});
+  assert.strictEqual(at.inputs[1].short, 'CAM1', 'short name from sheet');
+  assert.strictEqual(at.aux[0], 1, 'aux routed by ATEM input name');
+  a = F('side_by_side'); d = only(a);
+  assert.deepStrictEqual(d.map(b => b.name), ['VIDEOHUB 1', 'VIDEOHUB 2']);
+  assert.deepStrictEqual(doc.buildPlan(d[0], 'videohub', {}).routes, { 0: 2, 1: 1, 2: 0 });
+  a = F('tab_pairs'); d = only(a);
+  assert.deepStrictEqual(d.map(b => `${b.name}:${b.inputs.length}/${b.outputs.length}`), ['VH1:3/3', 'VH2:3/3']);
+  // user corrections
+  const wb2 = readWorkbook(require('path').join(__dirname, 'fixtures', 'split_tabs.xlsx'));
+  assert.strictEqual(only(doc.analyze(wb2, { 'Inputs!0:0': { device: 'Hub' }, 'Outputs!0:0': { device: 'Hub' } }))[0].name, 'Hub');
+  assert.strictEqual(only(doc.analyze(wb2, { 'Inputs!0:0': { roles: { 2: 'label', 1: 'ignore' } } }))[0].inputs[0].label, '1080p50');
+  assert.strictEqual(only(doc.analyze(wb2, { 'Outputs!0:0': { ignore: true } }))[0].outputs.length, 0);
+  console.log('Layouts: split tabs, router table, flat list, side-by-side, tab pairs + corrections OK');
+}
+
 const file = process.argv[2] || '/mnt/user-data/uploads/4c76ff42-_MVP_BOX_2__BT_Master_Document';
 if (!fs.existsSync(file)) { console.log('No master document given — format tests passed.'); process.exit(0); }
 

@@ -75,7 +75,7 @@ ipcMain.handle('file:save', async (e, { name, text }) => {
   return r.filePath;
 });
 
-ipcMain.handle('doc:analyze', (e, wb) => doc.analyze(wb));
+ipcMain.handle('doc:analyze', (e, arg) => (arg && arg.wb ? doc.analyze(arg.wb, arg.overrides || {}) : doc.analyze(arg)));
 ipcMain.handle('doc:plan', (e, { block, type, opts }) => doc.buildPlan(block, type, opts));
 ipcMain.handle('doc:vhText', (e, { plan, id }) => {
   const d = devices.get(id);

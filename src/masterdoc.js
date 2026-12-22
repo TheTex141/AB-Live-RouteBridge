@@ -108,7 +108,7 @@ function findIps(wb) {
   return ips;
 }
 
-function analyze(wb) {
+function analyzeLegacy(wb) {
   const sheets = [];
   for (const name of wb.order) {
     const { columns, blocks } = parseBlocks(wb.sheets[name] || []);
@@ -117,7 +117,9 @@ function analyze(wb) {
   return { sheets, ips: findIps(wb) };
 }
 
-const portNum = p => (/^\d+$/.test(s(p)) ? parseInt(p, 10) : null);
+const layout = require('./layout');
+const portNum = layout.portNum;
+function analyze(wb, overrides) { return layout.analyze(wb, overrides); }
 
 // Label format tokens: {N} = 1, {NN} = 01, {NNN} = 001, {label} = text from the sheet
 function formatLabel(pattern, n, label) {
@@ -162,6 +164,13 @@ function videohubPlan(block, opts = {}) {
     const o2 = ov[idx];
     if (o2 === 'skip') { row.how = 'skip'; continue; }
     if (o2 !== undefined && o2 !== null && o2 !== '') { row.src = Number(o2); row.how = 'manual'; plan.routes[idx] = row.src; continue; }
+    // Route given as a number: a "Source #" column, or a route cell like "5" / "IN 5"
+    const numSrc = portNum(o.routeNum) ?? (/^(?:in(?:put)?\s*)?\d{1,3}$/i.test(s(o.route)) ? portNum(o.route) : null);
+    if (numSrc !== null) {
+      row.src = numSrc - 1; row.how = 'number'; plan.routes[idx] = row.src;
+      if (!row.route) row.route = `#${numSrc}`;
+      continue;
+    }
     if (!row.route) continue;
     const hits = byName[nameKey(row.route)];
     if (!hits) {
@@ -208,8 +217,8 @@ function atemPlan(block, opts = {}) {
     const usable = !isEmpty(i.label) && !/blocked/i.test(i.srcDev);
     const full = usable ? formatLabel(fmt.atem, n, i.label) : '';
     const long = full.slice(0, 20);
-    const short = usable ? (shorts[n] || autoShort(i.label)).slice(0, 4) : '';
-    plan.inRows.push({ id: n, label: long, short, shortManual: !!shorts[n], from: [i.srcDev, i.srcPort].filter(Boolean).join(' · '), trimmed: full.length > 20 });
+    const short = usable ? (shorts[n] || s(i.short) || autoShort(i.label)).slice(0, 4).toUpperCase() : '';
+    plan.inRows.push({ id: n, label: long, short, shortManual: !!shorts[n], shortSheet: !shorts[n] && !!s(i.short), from: [i.srcDev, i.srcPort].filter(Boolean).join(' · '), trimmed: full.length > 20 });
     if (!usable) continue;
     plan.inputs[n] = { long, short };
     byName[nameKey(i.label)] = n;
@@ -226,8 +235,8 @@ function atemPlan(block, opts = {}) {
     if (o2 === 'skip') { row.how = 'skip'; continue; }
     if (o2 !== undefined && o2 !== null && o2 !== '') { row.src = Number(o2); row.how = 'manual'; plan.aux[row.bus] = row.src; continue; }
     const k = nameKey(row.route);
-    const id = byName[k] ?? ATEM_SOURCES[low(row.route)];
-    if (id !== undefined && row.route) { row.src = id; row.how = 'name'; plan.aux[row.bus] = id; }
+    const id = portNum(o.routeNum) ?? byName[k] ?? ATEM_SOURCES[low(row.route)] ?? (/^\d{1,4}$/.test(s(row.route)) ? Number(row.route) : undefined);
+    if (id !== undefined && (row.route || o.routeNum)) { row.src = id; row.how = 'name'; plan.aux[row.bus] = id; }
     else row.how = 'name-only';
   }
   const seen = {};
@@ -254,4 +263,4 @@ function videohubLabelText(plan, current, size = 40) {
   return lines.join('\n') + '\n';
 }
 
-module.exports = { formatLabel, DEFAULT_FORMAT, analyze, buildPlan, autoShort, guessType, videohubLabelText, ATEM_SOURCES };
+module.exports = { formatLabel, DEFAULT_FORMAT, analyze, analyzeLegacy, buildPlan, autoShort, guessType, videohubLabelText, ATEM_SOURCES };

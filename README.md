@@ -14,17 +14,30 @@ This app reads your master document's **Video I/O** tab exactly as you've laid i
 5. Press **↻ Update** (Ctrl/Cmd+R), or turn on **Auto**, to pull your latest edits. Updating only refreshes the preview; nothing goes to a device until you send.
 
 ## How your sheet is read
-- **Columns** are found by their header names: `#`, `Source Device`, `Source Device Port`, `Default Label` for inputs, and `#`, `Route / Label`, `Dest. Device`, `Device Port`, `Label` for outputs. The app looks for that header row in each tab.
-- **Videohub input labels** come from *Default Label*.
-- **Videohub output labels** come from *Label*. If *Label* is empty, *Route / Label* is used instead.
-- **Videohub routing**: each output's *Route / Label* is matched by name against the Default Labels of that block's inputs. The match ignores case, spaces and punctuation.
-  - If there's no match, the output is flagged **No match** and left as it is. You can pick a source from the dropdown, which is remembered for that tab and device.
-  - When a name is close to an input (e.g. `Wide` and `Wide Cam`), the app offers it as a suggestion.
-- **ATEM**: *Default Label* sets the input long names, and short names are generated automatically (click one to edit it).
-  - Numbered outputs are treated as Aux outputs and named from *Label*. An Aux is re-routed only when its *Route / Label* matches an ATEM input name or PGM, PVW or Clean Feed.
-  - Outputs like `M/E1` and `MVW1` are fixed and left alone.
-- **Status column** (Done / Connected / N/C) is ignored; every row is sent.
-- **Ignored values:** `[ BLOCKED ]`, `x` and `-` count as an empty label.
+RouteBridge looks through every tab for tables of inputs and outputs. It finds them by their header row: a **port column** (`#`, `In`, `Out`, `Port`, `Destination`…) plus a **name column** (`Label`, `Name`, `Source`, `Route`…). It understands these layouts:
+
+| Layout | Example |
+|---|---|
+| Master doc (BT / AB LIVE) | `[ AREA \| Device ]` blocks, inputs on the left and outputs on the right of one header row |
+| Separate tabs | an **Inputs** tab and an **Outputs** tab, or **VH1 Inputs** / **VH1 Outputs** pairs |
+| Router table | `Destination \| Destination Name \| Source # \| Source Name`, with a **Sources** tab for input names |
+| Side-by-side tables | an `INPUTS` and an `OUTPUTS` title over two tables, grouped by rows like `VIDEOHUB 1` |
+| Flat list | `Device \| Type \| Port \| Label \| Short Label \| Source` |
+
+- **Routes** can name an input (`Cam 1`) or give its number (`5`, `IN 5`, or a `Source #` column).
+- **ATEM short names** are taken from a `Short` / `Short Name` column if there is one; otherwise they're made automatically.
+- **Devices** come from `[ AREA | Device ]` tags, a `Device` column, group title rows, or the tab name. Ones that look like an ATEM or a Videohub are set up automatically; anything else is listed under *Other blocks*.
+- The **Layout** picker chooses which set of devices you're working on. A layout can span tabs, for example "Inputs + Outputs".
+- **Status columns** (Done / Connected / N/C), notes and formats are ignored. `[ BLOCKED ]`, `x` and `-` count as empty labels.
+
+### If something's read wrong
+Click **How the sheet was read**. Every table RouteBridge found is listed with what it thinks each column means. You can:
+- change any column's meaning (port, label, short name, routed source by name or number, device…)
+- switch a table between **Inputs**, **Outputs**, or **Both** (where a Type column says which)
+- give a table a **device name**. Tables on different tabs with the same name are joined into one device.
+- **Ignore** a table
+
+Changes apply straight away and are saved for that spreadsheet. **Reset all to automatic** undoes them.
 
 ## Updates
 RouteBridge updates itself. It checks GitHub Releases when it starts and every 4 hours, downloads a new version in the background, checks the file is intact, and installs it **when you close the app**, or straight away with **Restart now**. It never restarts on its own. Turn this off with **Update automatically** under **Updates** in the sidebar, or press **Check for updates** at any time.

@@ -256,3 +256,25 @@ td.num { white-space: nowrap; }
 .tbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .tbtns #tGo { grid-column: 1 / -1; }
 .tbtns .btn { min-width: 0; width: 100%; }
+
+/* ---- how it was read (v1.7.0) ---- */
+.mbox.wide { width: min(980px, calc(100vw - 40px)); max-height: 86vh; }
+.rtab { border: 1px solid var(--line2); border-radius: 8px; padding: 12px 14px; margin: 10px 0; background: var(--bg2); }
+.rtab.off { opacity: .55; }
+.rtab .rh { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
+.rtab .rh b { font: 700 16px var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--text); }
+.rtab .rh .m { font: 11px var(--mono); color: var(--dim); }
+.rtab .rh select, .rtab .rh input:not([type=checkbox]) { width: auto; min-width: 0; padding: 4px 8px; font-size: 12px; }
+.rtab .rh input.dev { width: 200px; }
+.rtab .rh .sp { flex: 1; }
+.rtab .rh .chk { margin: 0; font-size: 12px; }
+.rtab .rh .ovr { font: 500 10px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--warn); }
+.rcols { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.rcol { border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; background: var(--panel); }
+.rcol .ch { font: 11px var(--mono); color: var(--dim); display: flex; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
+.rcol .ch span:first-child { color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rcol select { width: 100%; padding: 4px 6px; font-size: 12px; }
+.rcol select.used { border-color: rgba(76,141,255,.5); color: var(--info); }
+.rcol select.changed { border-color: rgba(242,169,59,.6); color: var(--warn); }
+.rdev { font: 11px var(--mono); color: var(--muted); margin-top: 8px; }
+.rtab .rh select[data-act=side] { width: 240px; }

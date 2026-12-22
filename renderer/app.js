@@ -39,6 +39,21 @@ async function setDevCfg(tag, patch) {
   devices[tag] = { ...devices[tag], ...patch };
   await saveSettings({ devices });
 }
+const docKey = () => {
+  const p = S.source?.path || '';
+  const m = p.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+  return m ? 'gs:' + m[1] : 'file:' + p;
+};
+const readOv = () => (S.settings.readOverrides || {})[docKey()] || {};
+async function setReadOv(key, fn) {
+  const all = { ...(S.settings.readOverrides || {}) };
+  const doc = { ...(all[docKey()] || {}) };
+  const cur = { ...(doc[key] || {}) };
+  fn(cur);
+  if (!cur.side && !cur.device && !cur.ignore && !(cur.roles && Object.keys(cur.roles).length)) delete doc[key]; else doc[key] = cur;
+  all[docKey()] = doc;
+  await saveSettings({ readOverrides: all });
+}
 const ovKey = (tag) => `${S.sheet?.name}::${tag}`;
 const getOv = (tag) => (S.settings.overrides || {})[ovKey(tag)] || { routes: {}, aux: {}, shorts: {} };
 async function setOv(tag, fn) {
@@ -59,11 +74,12 @@ async function loadWorkbook(wb, keepSheet) {
   $('fileName').title = wb.path;
   $('lastPull').textContent = new Date().toLocaleTimeString();
   $('btnRefresh').disabled = false;
-  S.analysis = await window.rb.analyze({ order: wb.order, sheets: wb.sheets });
+  S.analysis = await window.rb.analyze({ wb: { order: wb.order, sheets: wb.sheets }, overrides: readOv() });
+  $('btnRead').disabled = false;
   const sel = $('sheetSel');
   if (!S.analysis.sheets.length) {
-    sel.innerHTML = '<option>No Video I/O blocks found</option>'; sel.disabled = true;
-    log('No "[ AREA | Device ]" blocks with a Source Device / Route / Label header were found in any tab.', 'warn');
+    sel.innerHTML = '<option>No input/output tables found</option>'; sel.disabled = true;
+    log('No input/output tables were recognised. Open "How the sheet was read" to see what was found, or check the sheet has a header row such as "# | Label | Source".', 'warn');
     S.sheet = null; renderAll(); return;
   }
   sel.innerHTML = S.analysis.sheets.map(s => `<option>${esc(s.name)}</option>`).join('');
@@ -213,7 +229,7 @@ function vhView(b, p, L) {
     const rtChg = route !== undefined && route !== curR;
     const locked = st?.locks?.[r.idx] === 'L' || st?.locks?.[r.idx] === 'O';
     const cls = r.how === 'manual' ? 'manual' : r.how === 'unresolved' ? 'unres' : '';
-    const autoLabel = r.how === 'name' ? `Auto · ${inName(r.src)}` : r.how === 'manual' ? 'Auto (from sheet)' : r.route ? `Auto · no match` : 'Auto · nothing in sheet';
+    const autoLabel = (r.how === 'name' || r.how === 'number') ? `Auto · ${inName(r.src)}` : r.how === 'manual' ? 'Auto (from sheet)' : r.route ? `Auto · no match` : 'Auto · nothing in sheet';
     const sel = `<select class="rsel ${cls}" data-act="route" data-out="${r.idx}">
       <option value="">${esc(autoLabel)}</option>
       <option value="skip" ${r.how === 'skip' ? 'selected' : ''}>Leave as it is</option>
@@ -385,6 +401,72 @@ $('tLater').onclick = () => { hideUpd = U.version; drawUpdate(); };
 $('tNotesBtn').onclick = () => U.url && window.rb.openUrl(U.url);
 $('updAuto').onchange = async () => { await saveSettings({ autoUpdateCheck: $('updAuto').checked }); drawUpdate(); if ($('updAuto').checked) window.rb.checkUpdate(); };
 
+/* ---------- how the sheet was read ---------- */
+const colLetter = (c) => { let t = ''; c++; while (c > 0) { const m = (c - 1) % 26; t = String.fromCharCode(65 + m) + t; c = Math.floor((c - 1) / 26); } return t; };
+const SIDE_NAMES = { in: 'Inputs', out: 'Outputs', both: 'Both (a Type column says which)' };
+function renderReadPanel() {
+  const a = S.analysis; if (!a) return;
+  const ov = readOv();
+  const roleNames = a.roleNames || {};
+  const deviceOf = (t) => {
+    const names = new Set();
+    for (const L of a.sheets) for (const b of L.blocks) {
+      if ([...b.inputs, ...b.outputs].some(x => x.sheet === t.sheet && x.row > t.headerRow)) names.add(b.name);
+    }
+    return [...names];
+  };
+  if (!a.tables.length) { $('readBody').innerHTML = '<div class="empty" style="margin:30px auto"><h2>No tables found</h2><p>RouteBridge looks for a header row with a port column (#, In, Out, Port, Destination…) and a name column (Label, Name, Source…).</p></div>'; return; }
+  $('readBody').innerHTML = a.tables.map(t => {
+    const o = ov[t.key] || {};
+    const byCol = {}; for (const [role, c] of Object.entries(t.cols)) byCol[c] = role;
+    const cols = t.headers.filter(hc => hc.text || byCol[hc.col] !== undefined).map(hc => {
+      const role = byCol[hc.col] === 'routeName' ? 'route' : (byCol[hc.col] || '');
+      const changed = o.roles && o.roles[hc.col] !== undefined;
+      return `<div class="rcol"><div class="ch"><span title="${esc(hc.text)}">${esc(hc.text || '(no header)')}</span><span>${colLetter(hc.col)}</span></div>
+        <select data-k="${esc(t.key)}" data-col="${hc.col}" data-act="role" class="${changed ? 'changed' : role ? 'used' : ''}">
+          <option value="">— not used —</option>${(a.roles || []).filter(r => r !== 'ignore').map(r => `<option value="${r}" ${r === role ? 'selected' : ''}>${esc(roleNames[r] || r)}</option>`).join('')}
+        </select></div>`;
+    }).join('');
+    const devs = deviceOf(t);
+    return `<div class="rtab ${t.ignore ? 'off' : ''}">
+      <div class="rh"><b>${esc(t.sheet)}</b><span class="m">header row ${t.headerRow + 1} · columns ${colLetter(t.start)}–${colLetter(t.end - 1)}${t.title ? ' · "' + esc(t.title) + '"' : ''}</span>
+        ${Object.keys(o).length ? '<span class="ovr">edited</span>' : ''}<span class="sp"></span>
+        <select data-k="${esc(t.key)}" data-act="side">${['in', 'out', 'both'].map(v => `<option value="${v}" ${t.side === v ? 'selected' : ''}>${SIDE_NAMES[v]}</option>`).join('')}</select>
+        <input class="dev" data-k="${esc(t.key)}" data-act="device" placeholder="Device name: automatic" value="${esc(o.device || '')}" spellcheck="false">
+        <label class="chk"><input type="checkbox" data-k="${esc(t.key)}" data-act="ignore" ${t.ignore ? 'checked' : ''}> Ignore</label>
+        ${Object.keys(o).length ? `<button class="btn xs" data-k="${esc(t.key)}" data-act="reset">Reset</button>` : ''}</div>
+      <div class="rcols">${cols}</div>
+      ${devs.length && !t.ignore ? `<div class="rdev">→ ${devs.map(esc).join(' · ')}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+async function reanalyze() { if (S.wb) await loadWorkbook(S.wb, S.sheet?.name); if (!$('readModal').hidden) renderReadPanel(); }
+$('btnRead').onclick = () => { renderReadPanel(); $('readModal').hidden = false; };
+$('readClose').onclick = () => { $('readModal').hidden = true; };
+$('readResetAll').onclick = async () => {
+  const all = { ...(S.settings.readOverrides || {}) }; delete all[docKey()];
+  await saveSettings({ readOverrides: all }); await reanalyze(); log('Sheet reading reset to automatic', 'info');
+};
+$('readBody').addEventListener('change', async e => {
+  const t = e.target, k = t.dataset.k, act = t.dataset.act; if (!k) return;
+  const tbl = S.analysis.tables.find(x => x.key === k);
+  if (act === 'role') await setReadOv(k, o => {
+    o.roles = { ...(o.roles || {}) };
+    const autoRole = Object.entries(tbl.auto.cols).find(([, c]) => c === +t.dataset.col)?.[0] || '';
+    if (t.value === autoRole) delete o.roles[t.dataset.col]; else o.roles[t.dataset.col] = t.value || 'ignore';
+  });
+  else if (act === 'side') await setReadOv(k, o => { if (t.value === tbl.auto.side) delete o.side; else o.side = t.value; });
+  else if (act === 'device') await setReadOv(k, o => { const v = t.value.trim(); if (v) o.device = v; else delete o.device; });
+  else if (act === 'ignore') await setReadOv(k, o => { if (t.checked) o.ignore = true; else delete o.ignore; });
+  else return;
+  await reanalyze();
+});
+$('readBody').addEventListener('click', async e => {
+  const t = e.target; if (t.dataset.act !== 'reset') return;
+  await setReadOv(t.dataset.k, o => { for (const k of Object.keys(o)) delete o[k]; });
+  await reanalyze();
+});
+
 /* ---------- events ---------- */
 let rTimer;
 const soon = () => { clearTimeout(rTimer); rTimer = setTimeout(renderAll, 150); };
@@ -469,6 +551,7 @@ $('logClear').onclick = () => { $('log').innerHTML = ''; };
 document.addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'r') { e.preventDefault(); refresh(false); }
   if (e.key === 'Escape' && !$('modal').hidden) $('mNo').click();
+  else if (e.key === 'Escape' && !$('readModal').hidden) $('readClose').click();
 });
 
 (async function init() {
